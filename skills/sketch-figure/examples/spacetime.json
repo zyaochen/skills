@@ -1,0 +1,29 @@
+{
+  "type": "spacetime",
+  "title": "GC 停顿叠加租约过期：没有 Fencing Token 的旧锁会覆写新数据",
+  "subtitle": "客户端 A 持有已过期租约却浑然不觉，醒来后的迟到写包直接覆盖客户端 B",
+  "badge": "时序漫话",
+  "width": 1080,
+  "lane_height": 94,
+  "nodes": [
+    {"id": "c1", "label": "Client A", "role": "旧锁持有者", "tone": "amber", "icon": "zzz"},
+    {"id": "lock", "label": "Lock Service", "role": "租约协调器", "tone": "blue", "icon": "clock"},
+    {"id": "c2", "label": "Client B", "role": "新锁持有者", "tone": "green", "icon": "crown"},
+    {"id": "db", "label": "Storage", "role": "无版本号校验", "tone": "red", "icon": "server"}
+  ],
+  "events": [
+    {"node": "c1", "t": 2.6, "t2": 4.6, "kind": "gc_pause", "label": "Full GC 15s", "pos": "above", "tone": "purple"},
+    {"node": "lock", "t": 4.8, "kind": "dot", "label": "租约 A 过期", "tone": "amber"},
+    {"node": "db", "t": 9.3, "kind": "crash", "label": "B 的写入被覆写", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "c1", "to": "lock", "t1": 0.8, "t2": 2.0, "label": "Acquire(lease=10s)", "mono": true, "tone": "blue"},
+    {"from": "c2", "to": "lock", "t1": 5.3, "t2": 6.3, "label": "Acquire -> 成功", "tone": "green"},
+    {"from": "c2", "to": "db", "t1": 6.7, "t2": 7.7, "label": "Write(x=B)", "mono": true, "tone": "green"},
+    {"from": "c1", "to": "db", "t1": 8.0, "t2": 9.1, "label": "迟到 Write(x=A)", "mono": true, "tone": "red", "dashed": true}
+  ],
+  "callouts": [
+    {"node": "db", "t": 7.2, "text": "解法：存储端校验单调递增 Fencing Token，直接拒绝旧令牌迟到写入。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "示例：展示 spacetime 的多泳道、停顿区间、消息箭头与漫画气泡。"
+}

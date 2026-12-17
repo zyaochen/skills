@@ -1,0 +1,49 @@
+{
+  "type": "matrix_diff",
+  "title": "三种服务间通信协议四维对照：没有银弹，只有约束取舍",
+  "subtitle": "从吞吐、流式能力到契约演进，每条路线都对应一类主力场景",
+  "badge": "硬核对照",
+  "width": 1120,
+  "name_col_width": 176,
+  "name_col_title": "协议",
+  "columns": ["序列化与载荷", "流式能力", "契约强约束", "适用场景"],
+  "rows": [
+    {
+      "name": "REST / JSON",
+      "subtitle": "对外 API",
+      "badge": "最通用",
+      "tone": "blue",
+      "cells": [
+        "文本可读，调试门槛最低",
+        "单向请求/响应为主",
+        "依赖 OpenAPI 规范约定",
+        "公网开放接口、浏览器直连"
+      ]
+    },
+    {
+      "name": "gRPC / Protobuf",
+      "subtitle": "内部 RPC",
+      "badge": "高吞吐",
+      "tone": "green",
+      "cells": [
+        "二进制紧凑，序列化快",
+        "原生 HTTP/2 双向流",
+        "IDL 强类型生成客户端代码",
+        "微服务内网高频低延迟调用"
+      ]
+    },
+    {
+      "name": "GraphQL",
+      "subtitle": "聚合查询",
+      "badge": "按需裁剪",
+      "tone": "purple",
+      "cells": [
+        "字段级裁剪减少冗余流量",
+        "支持 Subscription 订阅",
+        "Schema 强类型校验",
+        "多端 BFF 复杂关系图查询"
+      ]
+    }
+  ],
+  "note": "示例：展示 matrix_diff 的手账对照矩阵、行角标与语义配色。"
+}

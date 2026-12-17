@@ -1,0 +1,24 @@
+{
+  "type": "state_machine",
+  "title": "熔断器三态流转：失败率超阈值即快失败，半开探测再放量",
+  "subtitle": "用显式状态转换隔离下游雪崩，防止重试风暴拖垮调用方线程池",
+  "badge": "状态机涂鸦",
+  "row_height": 168,
+  "states": [
+    {"id": "closed", "label": "Closed", "sub": "正常放行并滑动统计错误率", "row": 0, "col": 0, "tone": "green", "icon": "server"},
+    {"id": "open", "label": "Open", "sub": "直接快速失败，保护下游恢复", "row": 0, "col": 1, "tone": "red", "icon": "crash"},
+    {"id": "half", "label": "Half-Open", "sub": "放行少量探测请求验证存活", "row": 1, "col": 1, "tone": "amber", "icon": "clock"}
+  ],
+  "transitions": [
+    {"from": "closed", "to": "open", "label": "错误率 > 阈值", "tone": "red", "curve": -22},
+    {"from": "open", "to": "half", "label": "冷却计时到期", "tone": "amber", "curve": 88},
+    {"from": "half", "to": "closed", "label": "连续探测成功", "tone": "green", "curve": 26},
+    {"from": "half", "to": "open", "label": "探测再次失败", "tone": "red", "style": "dashed", "curve": 88}
+  ],
+  "guards_title": "熔断护栏（Circuit Breaker Guards）",
+  "guards": [
+    "最小样本量门槛：窗口内请求数不足时绝不误触熔断",
+    "半开并发封顶：仅放行固定数量探测请求，防恢复瞬间惊群"
+  ],
+  "note": "示例：展示 state_machine 的网格状态节点、带标签曲线与底部护栏盒。"
+}

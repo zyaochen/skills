@@ -1,0 +1,23 @@
+{
+  "type": "decision_tree",
+  "title": "消息中间件选型三问：先看顺序与回溯，再选引擎",
+  "subtitle": "按业务消费模型逐层分叉，避免拿队列当日志或拿日志当延迟任务",
+  "badge": "选型决策",
+  "width": 1120,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "是否需要长期保留日志与按位点回溯重放？"},
+    {"id": "o_mq", "kind": "recommend", "label": "传统消息队列（RabbitMQ / RocketMQ）", "detail": "灵活路由、单条 ACK 与死信重试，适合异步任务解耦", "tone": "amber"},
+    {"id": "q2", "kind": "question", "label": "是否对 P999 零 GC 尾延迟有极致要求？"},
+    {"id": "o_kafka", "kind": "recommend", "label": "Apache Kafka (KRaft)", "detail": "生态成熟、分区顺序写与海量多订阅，适合日志与 CDC", "tone": "blue"},
+    {"id": "o_rp", "kind": "recommend", "label": "C++ 零 GC 流引擎（Redpanda 等）", "detail": "Thread-per-Core 消除 JVM 停顿，稳住高吞吐尾延迟", "tone": "green"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：把 Kafka 当细粒度逐条重试队列", "detail": "无幂等键与死信隔离时，单条毒丸消息会卡死整条分区", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_mq", "label": "否（阅后即焚）", "tone": "amber"},
+    {"from": "q1", "to": "q2", "label": "是（流回溯）", "tone": "blue"},
+    {"from": "q2", "to": "o_kafka", "label": "常规流生态", "tone": "blue"},
+    {"from": "q2", "to": "o_rp", "label": "极限低尾延迟", "tone": "green"},
+    {"from": "o_kafka", "to": "warn", "label": "误用警示", "tone": "red"}
+  ],
+  "note": "示例：展示 decision_tree 的菱形判断节点、推荐卡与红色反模式便签。"
+}

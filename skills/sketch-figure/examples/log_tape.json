@@ -1,0 +1,69 @@
+{
+  "type": "log_tape",
+  "title": "新主覆盖冲突日志：对齐公共祖先并截断未提交分叉",
+  "subtitle": "两帧对比展示冲突发现与截断追平全过程",
+  "badge": "日志纸带",
+  "panels": [
+    {
+      "label": "(a) 旧主隔离期间写入未提交条目，新主在 T3 提交新日志",
+      "replicas": [
+        {
+          "label": "Node A",
+          "role": "New Leader",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "x=1", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "y=2", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "z=9", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Node B",
+          "role": "Old Leader",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "x=1", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "y=2", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "z=4", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "index=3 任期冲突（T2 vs T3），旧主未获多数派承认的后缀必须截断"
+    },
+    {
+      "label": "(b) 截断 Node B 的冲突后缀并复制新主日志，全组恢复一致",
+      "replicas": [
+        {
+          "label": "Node A",
+          "role": "Leader (T3)",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "x=1", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "y=2", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "z=9", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Node B",
+          "role": "Follower",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "x=1", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "y=2", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "z=9", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "已提交前缀永不被改写，仅回滚未提交的孤立分叉"
+    }
+  ],
+  "note": "示例：展示 log_tape 的多帧日志纸带、提交线与冲突高亮。"
+}
