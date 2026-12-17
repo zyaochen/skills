@@ -1,0 +1,53 @@
+{
+  "type": "evolution_chain",
+  "title": "缓存架构的三代演进：每次提速都逼出下一层新痛点",
+  "subtitle": "从单机本地缓存到多级协同，每一代破局都源自上一代的硬天花板",
+  "badge": "演进链",
+  "cols": 3,
+  "steps": [
+    {
+      "era": "第 1 代",
+      "title": "进程内本地缓存",
+      "problem": "数据库直查吞吐见顶，热数据反复读盘",
+      "breakthrough": "进程内存 Map 纳秒级命中，零网络开销",
+      "new_pain": "多实例各自为政，热 Key 穿透且难同步失效",
+      "tone": "slate"
+    },
+    {
+      "era": "第 2 代",
+      "title": "集中式 Redis 集群",
+      "problem": "本地缓存无法跨实例共享同一份视图",
+      "breakthrough": "统一分布式缓存池，支持丰富数据结构与过期策略",
+      "new_pain": "极端热 Key 打满单分片网卡，跨机房 RTT 拖慢尾延迟",
+      "tone": "blue"
+    },
+    {
+      "era": "第 3 代",
+      "title": "L1 本地 + L2 分布式多级缓存",
+      "problem": "单靠远程缓存扛不住突发流量与长尾抖动",
+      "breakthrough": "热 Key 兜底在进程内，用短 TTL 或广播事件驱逐旧值",
+      "new_pain": "失效广播丢失时存在短暂脏读窗口",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "强新鲜度路线",
+      "detail": "订阅数据库变更日志驱动精准失效，优先压低脏读窗口",
+      "tone": "teal"
+    },
+    {
+      "title": "极限吞吐路线",
+      "detail": "短 TTL + 异步后台续期热 Key，容忍秒级陈旧换百万 QPS",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "工程便签",
+      "text": "缓存不是数据库：上线前先想清楚击穿、雪崩和失效消息丢失时的兜底路径。",
+      "tone": "amber"
+    }
+  ],
+  "note": "示例：展示 evolution_chain 的痛点/破局/代价阶梯、多路分叉与底部便签。"
+}

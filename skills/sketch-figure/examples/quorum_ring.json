@@ -1,0 +1,31 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "五副本法定人数交集：只要 W + R > N，读写集合必共享见证者",
+  "subtitle": "写入集合 W=3 与读取集合 R=3 至少重合 1 台持有最新版本的节点",
+  "badge": "拓扑圈选",
+  "body_height": 460,
+  "nodes": [
+    {"id": "n1", "label": "N1", "tag": "v2 最新", "angle": -90, "tone": "blue", "icon": "server"},
+    {"id": "n2", "label": "N2", "tag": "v2 最新", "angle": -18, "tone": "blue", "icon": "server"},
+    {"id": "n3", "label": "N3", "tag": "交集见证", "angle": 54, "tone": "purple", "icon": "crown"},
+    {"id": "n4", "label": "N4", "tag": "v1 旧值", "angle": 126, "tone": "green", "icon": "server"},
+    {"id": "n5", "label": "N5", "tag": "v1 旧值", "angle": 198, "tone": "green", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "写集合 W=3", "members": ["n1", "n2", "n3"], "tone": "blue"},
+    {"label": "读集合 R=3", "members": ["n3", "n4", "n5"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "n1", "to": "n3", "label": "复制 v2", "tone": "blue", "curve": 14},
+    {"from": "n3", "to": "n4", "label": "读修复", "tone": "amber", "dashed": true, "curve": -16}
+  ],
+  "side_notes": [
+    {
+      "title": "鸽巢原理",
+      "text": "N=5、W=3、R=3 时，任意读法定人数至少与写法定人数重合 1 台节点（N3），因此读端必能看到最新版本 v2。",
+      "tone": "purple"
+    }
+  ],
+  "note": "示例：展示 quorum_ring 的有机凸包圈选、曲线连线与侧边便签。"
+}

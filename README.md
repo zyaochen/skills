@@ -1,6 +1,6 @@
 # skills
 
-我在用的 9 个 agent skill。用来给 Claude Code 加能力——画飞书画板、批量产文档、跑自主工程循环、追问方案、答生活决策。每个目录一份 `SKILL.md`，规定 agent 什么时候触发、怎么干、怎么算干完。
+我在用的 10 个 agent skill。用来给 Claude Code 加能力——画飞书画板、画手绘纯 SVG、批量产文档、跑自主工程循环、追问方案、答生活决策。每个目录一份 `SKILL.md`，规定 agent 什么时候触发、怎么干、怎么算干完。
 
 ## 装
 
@@ -17,6 +17,7 @@ ln -s "$PWD/skills/skills/lark-figure" ~/.claude/skills/lark-figure
 |---|---|
 | [evidence-loop](skills/evidence-loop/SKILL.md) | 自主工程循环：机械裁判按约定判定做完，每次改动要么保留要么回滚 |
 | [lark-figure](skills/lark-figure/SKILL.md) | 飞书画板配图：模型只写内容 spec，脚本按 14 种图型排版、配色、走线 |
+| [sketch-figure](skills/sketch-figure/SKILL.md) | 手绘风纯 SVG 配图：零依赖标准库，按 7 种图型生成确定性 Excalidraw 风格图与 Chrome 预览 |
 | [lark-series-builder](skills/lark-series-builder/SKILL.md) | 批量写或重写飞书系列文档：主编定规范、派活、验收，正文交给子 agent |
 | [monument-valley](skills/monument-valley/SKILL.md) | 把一个主题的公开材料做成纪念碑谷式可探索档案 |
 | [thought-distillation](skills/thought-distillation/SKILL.md) | 把一个人或团队的全部写作串成一条主线，产出飞书长文 |
@@ -35,6 +36,7 @@ ln -s "$PWD/skills/skills/lark-figure" ~/.claude/skills/lark-figure
 | lark-series-builder 本地预览 | macOS Quick Look |
 | evidence-loop | Python 3.8+、git 2.20+；形式化模式另需 Java 11+ |
 | monument-valley | Pillow 可选；macOS 上未装则回退 `sips` |
+| sketch-figure | Python 3.10+ 标准库；`--preview` 导 PNG 另需 Chrome / Chromium |
 | skill-guide-writer、life-decision-guide、grilling、grill-me | Python 3.8+ 标准库即可 |
 
 ## 测试
@@ -44,6 +46,7 @@ ln -s "$PWD/skills/skills/lark-figure" ~/.claude/skills/lark-figure
 ```bash
 python3 -m unittest discover -s dev/evidence-loop/tests -p 'test_*.py'
 python3 -m unittest discover -s dev/lark-figure          -p 'test_*.py'
+python3 -m unittest discover -s dev/sketch-figure        -p 'test_*.py'
 python3 -m unittest discover -s dev/life-decision-guide  -p 'test_*.py'
 python3 -m unittest discover -s dev/monument-valley      -p 'test_*.py'
 python3 -m unittest discover -s dev/thought-distillation -p 'test_*.py'
