@@ -8,9 +8,10 @@ DOC = {
         'stages': 'list (2-5), left to right, of {name?:str, nodes:[{id, title, sub?:str, tone?, emph?:bool}] (1-4, '
                   'top to bottom)}. Order is exactly what you write: there is no automatic reordering; nodes only slide '
                   'up or down to line up with their neighbours so arrows run straight',
-        'edges': 'list (1-20) of {from:id, to:id, label?:str, dashed?:bool}. To the next stage: plain arrow. Skipping '
-                 'a stage (max 4): routed over the top. To an earlier stage (max 3): feedback, dashed, routed under '
-                 'the bottom. Within a stage: only between vertical neighbours',
+        'edges': 'list (1-20) of {from:id, to:id, label?:str, dashed?:bool, tone?, weight?:thin|normal|heavy, emph?:bool}. '
+                 'To the next stage: plain arrow. Skipping a stage (max 4): routed over the top. To an earlier stage '
+                 '(max 3): feedback, dashed, routed under the bottom. Within a stage: only between vertical neighbours. '
+                 'Leave tone/weight unset on ordinary edges; use them sparingly to highlight a bottleneck or critical path',
         'tips': 'to avoid crossings list each stage\'s nodes in the same top-to-bottom order as the nodes they connect '
                 'to; keep labels to a few words',
     },
@@ -39,6 +40,7 @@ DOC = {
 }
 
 MIN_GAP, MAX_GAP, MAX_W, PAD, MIN_H = 96, 200, 220, 12, 52
+EDGE_WEIGHTS = {'thin': 1.5, 'normal': None, 'heavy': 3.5}
 MAX_SKIP, MAX_BACK = 4, 3
 NEAR, FAR, STEP = 12, 18, 5  # side lanes for skip/feedback runs: NEAR the node they leave, FAR from the one they enter
 LANE, LANE_LABEL, HEAD = 8, 24, 10
@@ -76,6 +78,9 @@ def validate(spec):
         elif sa == sb and abs(ja - jb) != 1:
             errs.append(f'edges[{k}]: {a!r} and {b!r} share a stage but are not neighbours; reorder that stage\'s '
                         'nodes or move one of them to another stage')
+        errs += opt_tone(e, f'edges[{k}]')
+        if e.get('weight') is not None and e.get('weight') not in EDGE_WEIGHTS:
+            errs.append(f'edges[{k}].weight {e["weight"]!r} unknown; one of: {", ".join(EDGE_WEIGHTS)}')
         skips += sb - sa > 1
         backs += sb < sa
     if skips > MAX_SKIP:
@@ -176,10 +181,10 @@ def _lanes(es, at, nh, cw, sep, over):
     return out
 
 
-def _label_spot(pts, text, others, bounds):
+def _label_spot(pts, text, others, bounds, bold=False):
     """Baseline position (x, y, anchor) for an edge label beside its own line, clear of every other line and box."""
     size = T['type']['tiny']
-    tw = measure(text, size)
+    tw = measure(text, size, bold)
     # the last segment ends in the arrowhead: centre on its shaft, because the board takes a label that overlaps
     # the head for the head's own text and reports it as overflowing
     (px, py), (qx, qy) = pts[-2], pts[-1]
@@ -264,7 +269,10 @@ def draw(cv, spec, x, y, w):
             cv.text(cx, y + 15, st['name'], T['type']['small'], T['sub'], True, 'middle')
             taken.append((cx - cw / 2, y, cx + cw / 2, y + 20))
     for e, pts in paths:
-        cv.arrow(pts, dash=bool(e.get('dashed')) or e in backs)
+        tone = e.get('tone')
+        ef = cv.use(tone) if tone and tone != 'base' else None
+        sw = EDGE_WEIGHTS[e['weight']] if e.get('weight') else (EDGE_WEIGHTS['heavy'] if e.get('emph') else None)
+        cv.arrow(pts, color=ef['main'] if ef else None, sw=sw, dash=bool(e.get('dashed')) or e in backs)
     for v in at.values():
         nd = v['spec']
         f = cv.use(nd.get('tone'))
@@ -281,12 +289,14 @@ def draw(cv, spec, x, y, w):
     for k, e in enumerate(edges):
         if not e.get('label'):
             continue
+        tone = e.get('tone')
+        ef = cv.use(tone) if tone and tone != 'base' else None
         pts = next(p for ee, p in paths if ee is e)
-        spot = _label_spot(pts, e['label'], taken, (x, x + w))
+        spot = _label_spot(pts, e['label'], taken, (x, x + w), bold=bool(ef))
         if not spot:
             raise LayoutError(f'edges[{k}].label {e["label"]!r} has no free spot beside its arrow; shorten it to a '
                               'word or two, or move the detail into the node sub')
         tx, ty, anchor, box = spot
         taken.append(box)
-        cv.text(tx, ty, e['label'], T['type']['tiny'], T['sub'], anchor=anchor)
+        cv.text(tx, ty, e['label'], T['type']['tiny'], ef['ink'] if ef else T['sub'], bold=bool(ef), anchor=anchor)
     return hi + dy + (4 if backs else 0)

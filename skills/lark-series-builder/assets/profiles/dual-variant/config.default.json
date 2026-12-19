@@ -1,0 +1,250 @@
+{
+ "_readme": "双版本模式默认配置：和具体篇号无关的规则、配色、模板文案、阈值、外部工具路径。要改某一项，在 $SERIES_HOME/config.json（兼容 $LLM_SERIES_HOME）里只写那一项（按键深合并），不要改这个文件。篇号相关的数据（总览篇号、样板篇、基线区间、文风豁免）在 registry.json。字段说明见 references/dual-variant/registry.md。",
+ "series": {
+  "prefix": "LLM",
+  "variants": {
+   "work": "w",
+   "public": "p"
+  },
+  "extra_title_layers": [
+   "总览"
+  ],
+  "internal_case_marker": "内部案例"
+ },
+ "paths": {
+  "home": "~/series-workspace",
+  "lark_doc_skill": "",
+  "lark_wb_cli": "lark-cli",
+  "lark_cli": "lark-cli",
+  "lark_figure_scripts": ""
+ },
+ "code_repo": {
+  "_readme": "配套练习代码仓库（按需在 $SERIES_HOME/config.json 填写）。w 版写成链接（url 和 url/tree/main/NN-slug），p 版只写 name 加目录、不放地址；stale 是旧地址，check.py 在两版里见到就报 REPO。",
+  "name": "",
+  "url": "",
+  "stale": []
+ },
+ "template": {
+  "guide_prefix": "导读",
+  "guide_title": "导读 · 先给结论",
+  "chapter_h1": "第 {n} 章 · ",
+  "refs_h1": "参考文献",
+  "pointer": "📎",
+  "split_pointer": "📎 与系列其他文档的分工",
+  "read_more": "📎 展开阅读：",
+  "my_view": "我的看法",
+  "last_chapter_title": "怎么选与上线清单",
+  "last_chapter_ok": "怎么选|清单|上线|落地|下一步",
+  "open_head": "这篇文档解决什么问题",
+  "emoji": {
+   "open": "🎯",
+   "pitfall": "💡",
+   "summary": "🔑",
+   "checklist": "📌"
+  },
+  "labels": {
+   "pitfall": "常见误区",
+   "summary": "本章要点",
+   "checklist": "上线前核对清单"
+  },
+  "chapter_table_head": [
+   "章节",
+   "回答的问题",
+   "谁最该读"
+  ],
+  "chapter_table_widths": [
+   260,
+   340,
+   180
+  ],
+  "default_chapters": 11
+ },
+ "palette": {
+  "callout": {
+   "bg": "rgb(255,245,235)",
+   "border": "rgb(255,186,107)"
+  },
+  "table_header": "rgb(240,244,255)",
+  "layer_cards": {
+   "地基": [
+    [
+     "rgb(240,244,255)",
+     "rgb(130,167,252)"
+    ]
+   ],
+   "系统": [
+    [
+     "rgb(240,251,239)",
+     "rgb(142,224,133)"
+    ]
+   ],
+   "工程": [
+    [
+     "rgb(240,244,255)",
+     "rgb(130,167,252)"
+    ],
+    [
+     "rgb(240,251,239)",
+     "rgb(142,224,133)"
+    ],
+    [
+     "rgb(246,241,254)",
+     "rgb(173,130,247)"
+    ]
+   ],
+   "场景": [
+    [
+     "rgb(240,244,255)",
+     "rgb(130,167,252)"
+    ],
+    [
+     "rgb(255,245,235)",
+     "rgb(255,186,107)"
+    ]
+   ]
+  },
+  "card_meta_text": "rgb(143,149,158)"
+ },
+ "board": {
+  "width": 1200,
+  "radius": 16,
+  "bg": "#FAFBFD",
+  "line": "#DEE0E3",
+  "ink": "#1F2329",
+  "sub": "#646A73",
+  "arrow": "#8F959E",
+  "track": "#F2F3F5",
+  "card": "#FFFFFF",
+  "title": {
+   "x": 40,
+   "y": 58,
+   "size": 28,
+   "min": 26,
+   "max": 30
+  },
+  "subtitle": {
+   "y": 92,
+   "size": 14
+  },
+  "source": {
+   "prefix": "来源：",
+   "bottom": 24,
+   "size": 12
+  },
+  "size_range": {
+   "width": [
+    1140,
+    1280
+   ],
+   "height": [
+    480,
+    960
+   ]
+  },
+  "families": {
+   "blue": {
+    "ink": "#245BDB",
+    "main": "#3370FF",
+    "line": "#82A7FC",
+    "bg": "#E1EAFF",
+    "bg2": "#F0F4FF"
+   },
+   "green": {
+    "ink": "#2EA121",
+    "main": "#34C724",
+    "line": "#8EE085",
+    "bg": "#E4FAE1",
+    "bg2": "#E4FAE1"
+   },
+   "orange": {
+    "ink": "#D46B08",
+    "main": "#FF8800",
+    "line": "#FFBA6B",
+    "bg": "#FFF1E0",
+    "bg2": "#FFF5EB"
+   },
+   "red": {
+    "ink": "#D83931",
+    "main": "#F54A45",
+    "line": "#F98E8B",
+    "bg": "#FEF1F1",
+    "bg2": "#FEF1F1"
+   },
+   "purple": {
+    "ink": "#6425D0",
+    "main": "#7F3BF5",
+    "line": "#AD82F7",
+    "bg": "#F2ECFF",
+    "bg2": "#F2ECFF"
+   }
+  },
+  "gray": {
+   "ink": "#646A73",
+   "main": "#646A73",
+   "line": "#DEE0E3",
+   "bg": "#F5F6F7",
+   "bg2": "#FFFFFF"
+  },
+  "neutral": [
+   "#1F2329",
+   "#646A73",
+   "#8F959E",
+   "#BBBFC4",
+   "#C9CDD4",
+   "#DEE0E3",
+   "#EFF0F1",
+   "#F2F3F5",
+   "#F5F6F7",
+   "#FAFBFD",
+   "#FFFFFF"
+  ],
+  "forbidden_svg": [
+   "filter",
+   "radialGradient",
+   "pattern",
+   "clipPath",
+   "mask",
+   "image",
+   "script"
+  ]
+ },
+ "style": {
+  "red": {
+   "不是X而是": "不是[^。；\\n]{1,40}?而是",
+   "不在X而在": "不在[^。；\\n]{1,30}?而在",
+   "破折号": "——",
+   "进行": "进行",
+   "完成了": "完成了",
+   "一是": "一是",
+   "第一，": "第一，"
+  },
+  "soft": {
+   "而不是": "而不是",
+   "分号三连": "[^。\\n]*；[^。\\n]*；[^。\\n]*；",
+   "实现": "实现",
+   "箭头链": "[^\\s→,，。；;、（）()]+→[^\\s→,，。；;、（）()]+→[^\\s→,，。；;、（）()]+"
+  },
+  "punct": "[一-鿿][,;:?!()]|[,;:?!(][一-鿿]",
+  "straight_quote": "[一-鿿]\"|\"[一-鿿]",
+  "title_forbidden": "\\d{4} ?版|——"
+ },
+ "leak": {
+  "_readme": "通用泄露规则；公司内部域名、系统名和私有博客域名请在 $SERIES_HOME/registry.json 的 leak_patterns 与 $SERIES_HOME/config.json 的 leak.w_only_domains 填写。",
+  "base": [
+   "larkoffice",
+   "feishu\\.cn/(?:docx|wiki)"
+  ],
+  "w_only_domains": []
+ },
+ "limits": {
+  "batch_ops": 8,
+  "push_retries": 4,
+  "push_backoff_s": 10,
+  "wb_retries": 3,
+  "port_chunk_bytes": 90000,
+  "port_min_svg_bytes": 3000,
+  "linkcheck_threads": 16,
+  "linkcheck_timeout_s": 20,
+  "arxiv_title_ratio": 0.6
+ }
+}

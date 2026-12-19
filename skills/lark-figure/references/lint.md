@@ -5,7 +5,7 @@
 | 码 | 级别 | 意思 | 用 spec 生成时怎么改 | 手写 SVG 时怎么改 |
 |---|---|---|---|---|
 | PARSE | E | SVG 不是合法 XML，或没有 viewBox | 不会出现；出现请报 bug | 修语法，根元素加 viewBox |
-| FORBID | E | 用了画板不支持的元素（filter、渐变、mask、image、style…） | — | 删掉，用纯色块和叠放代替 |
+| FORBID | E | 用了画板不支持的元素（`filter`、`linearGradient`、`radialGradient`、`pattern`、`clipPath`、`mask`、`marker`、`image`、`script`、`foreignObject`、`style`） | — | 删掉，用纯色块、叠放与手画三角形箭头代替 |
 | TRANSFORM | E | skew / matrix 变换 | — | 只用 translate / rotate / scale |
 | LT | E | 文本里有 `&lt;` | 把 `<` 写成 `＜` 或“小于” | 同左 |
 | PALETTE | E | 用了色板外的颜色 | 不会出现 | 换成 theme.json 里的颜色 |
@@ -26,6 +26,14 @@
 | COLOR-OVERUSE | E | 饱和彩色元素超过 25 个（bg/bg2 浅色不计） | 把次要元素的 tone 改成 `base`；多张卡同 tone 是合法，但要意识到每个彩色元素都会算 | 减少饱和色的 fill/stroke 使用，保留浅底 |
 | TONE-AS-CLASSIFIER | E | 同一 family 饱和元素 ≥ 15 个，tone 被当成元素分类器 | 用 `id: "①"` / `icon: "✗"` / `card_style: "outlined"` 区分元素，tone 只表达状态 | 同左 |
 | PRIMARY-DUPLICATE | E | compare 里 `primary: true`（或 highlight:true）的卡多于 1 张 | 只保留推荐的那一张 | 一张图只留一个 colorline |
+
+### `--profile render`：只查会让图坏掉的规则
+
+`figure.py lint x.svg --profile render`（代码里是 `lint(svg, profile='render')`）只保留 `RENDER_CODES`：PARSE、FORBID、TRANSFORM、LT、DARK、FONT、CANVAS、OVERLAP、SPILL、CROSS。这些问题不管图用哪套版式，上了画板都会坏：解析失败、元素被丢、字压字、字出框出画布、线穿字、浅色字被画成黑色、字小到读不了。
+
+`PALETTE`、`FAMILIES`、`TITLE`、`TITLE-LABEL`、`SOURCE`、`SIZE`、`SIZE-WIDTH`、`MARGIN`、`DENSITY` 和颜色预算几条属于本技能的版式：自带版式的外部 SVG 生成工具以及 `freeform.md` 的自由视觉创作手写图走 `--profile render`（`put` 时同样支持 `--profile render`，无需 `--force`）。用 `figure.py build` 生成的图仍然跑全量（`spec` 设 `chrome: "minimal"` 时输出 `<svg data-chrome="minimal">`，自动跳过 `TITLE`/`TITLE-LABEL`/`SOURCE` 和最小高度提示，其余全检）。
+
+手写和画板导出的 SVG 常见三种写法，几何都按渲染器的规则算：`<g transform="translate(…)">` 的偏移逐层累加，font-size 从父元素继承；每行一个带 `y` 的 `<tspan>` 时逐行算框；导出稿里外层 tspan 和内层 tspan 各带 `x`、`text-anchor` 时以最内层为准。带 rotate、scale 的元素不建模，直接跳过。
 
 ### `data-role` 豁免（不参与 COLOR-OVERUSE 计数）
 

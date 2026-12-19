@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -934,6 +935,102 @@ def draw_pill_label(
     return (x, y, x + w, y + h)
 
 
+def _box_overlap_area(
+    a: tuple[float, float, float, float],
+    b: tuple[float, float, float, float],
+    pad: float = 3.0,
+) -> float:
+    ox = min(a[2] + pad, b[2] + pad) - max(a[0] - pad, b[0] - pad)
+    oy = min(a[3] + pad, b[3] + pad) - max(a[1] - pad, b[1] - pad)
+    return ox * oy if (ox > 0.0 and oy > 0.0) else 0.0
+
+
+def _place_pill_avoiding(
+    cx: float,
+    cy: float,
+    text: str,
+    font_size: float,
+    bounds: tuple[float, float, float, float],
+    obstacles: list[tuple[float, float, float, float]],
+    mono: bool = False,
+    prefer_dy: tuple[float, ...] = (
+        0.0,
+        -24.0,
+        24.0,
+        -46.0,
+        46.0,
+        -68.0,
+        68.0,
+        -92.0,
+        92.0,
+    ),
+    prefer_dx: tuple[float, ...] = (
+        0.0,
+        -42.0,
+        42.0,
+        -86.0,
+        86.0,
+        -135.0,
+        135.0,
+        -185.0,
+        185.0,
+    ),
+) -> tuple[float, float, tuple[float, float, float, float]]:
+    """Find a deterministic collision-free center (px, py) near (cx, cy) inside bounds."""
+    pw = measure_px(text, font_size, bold=True, mono=mono) + 16.0
+    ph = font_size + 10.0
+    bx1, by1, bx2, by2 = bounds
+    min_cx = bx1 + pw * 0.5
+    max_cx = max(min_cx, bx2 - pw * 0.5)
+    min_cy = by1 + ph * 0.5
+    max_cy = max(min_cy, by2 - ph * 0.5)
+
+    def eval_cand(
+        cand_x: float, cand_y: float
+    ) -> tuple[float, float, float, float, tuple[float, float, float, float]]:
+        px = max(min_cx, min(max_cx, cand_x))
+        py = max(min_cy, min(max_cy, cand_y))
+        box = (px - pw * 0.5, py - ph * 0.5, px + pw * 0.5, py + ph * 0.5)
+        ov = 0.0
+        for ob in obstacles:
+            ov += _box_overlap_area(box, ob, pad=3.0)
+        dist = math.hypot(px - cx, py - cy)
+        return (ov, dist, px, py, box)
+
+    # Fast path: original anchor is clean
+    best = eval_cand(cx, cy)
+    if best[0] == 0.0:
+        obstacles.append(best[4])
+        return best[2], best[3], best[4]
+
+    # Deterministic grid search around anchor
+    for dy in prefer_dy:
+        for dx in prefer_dx:
+            if dx == 0.0 and dy == 0.0:
+                continue
+            cand = eval_cand(cx + dx, cy + dy)
+            if cand[0] < best[0] or (cand[0] == best[0] and cand[1] < best[1]):
+                best = cand
+    obstacles.append(best[4])
+    return best[2], best[3], best[4]
+
+
+def _draw_leader_if_shifted(
+    canvas: SketchCanvas,
+    ax: float,
+    ay: float,
+    px: float,
+    py: float,
+    stroke: str,
+    threshold: float = 28.0,
+) -> None:
+    if math.hypot(px - ax, py - ay) >= threshold:
+        canvas.add(
+            f'<line x1="{f1(ax)}" y1="{f1(ay)}" x2="{f1(px)}" y2="{f1(py)}" '
+            f'stroke="{stroke}" stroke-width="1.0" stroke-dasharray="3 3" opacity="0.45"/>'
+        )
+
+
 # ---------------------------------------------------------------------------
 # Layout 1: evolution_chain (Historical causality + anecdotes)
 # ---------------------------------------------------------------------------
@@ -1289,6 +1386,7 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
     max_t = max(
         [10.0]
         + [float(e["t"]) for e in events]
+        + [float(e["t2"]) for e in events if "t2" in e]
         + [float(m["t1"]) for m in messages]
         + [float(m["t2"]) for m in messages]
         + [float(p["t2"]) for p in partitions]
@@ -1301,15 +1399,28 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
     top_y = draw_header(
         dummy, sub_rng(seed, "hdr"), spec["title"], spec.get("subtitle", ""), "时序漫话"
     )
-    extra_top = 42.0 if any(c.get("side") == "top" for c in callouts) else 18.0
+    top_bubbles = [c for c in callouts if c.get("side") == "top"]
+    bottom_bubbles = [c for c in callouts if c.get("side", "bottom") != "top"]
+
+    def _measure_bubbles_h(bubbles: list[dict]) -> float:
+        if not bubbles:
+            return 0.0
+        bw = min(
+            310.0,
+            (w - pad_x * 2 - 18 * max(0, len(bubbles) - 1)) / len(bubbles),
+        )
+        max_bh = 0.0
+        for co in bubbles:
+            lines = wrap_text(co["text"], bw - 22, 12.0)
+            max_bh = max(max_bh, 22.0 + len(lines) * 18.0 + 16.0)
+        return max_bh + 24.0
+
+    tb_h = _measure_bubbles_h(top_bubbles)
+    extra_top = (tb_h + 26.0) if top_bubbles else 18.0
     lanes_y0 = top_y + extra_top
     lanes_bottom = lanes_y0 + len(nodes) * lane_h + 18.0
 
-    # Extra bottom area for callout bubbles if placed at bottom
-    bottom_bubbles = [c for c in callouts if c.get("side", "bottom") == "bottom"]
-    bb_h = 0.0
-    if bottom_bubbles:
-        bb_h = 92.0
+    bb_h = _measure_bubbles_h(bottom_bubbles)
     note_h = 0.0
     if spec.get("note"):
         nl = wrap_text(f"注：{spec['note']}", w - pad_x * 2 - 20, 12.5)
@@ -1324,6 +1435,30 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
         spec.get("subtitle", ""),
         "时序漫话",
     )
+
+    # Top speech bubbles (when side == "top")
+    if top_bubbles:
+        bw = min(
+            310.0,
+            (w - pad_x * 2 - 18 * max(0, len(top_bubbles) - 1)) / len(top_bubbles),
+        )
+        bx = pad_x
+        by = top_y + 4.0
+        for ci, co in enumerate(top_bubbles):
+            lines = wrap_text(co["text"], bw - 22, 12.0)
+            target_x = tx(float(co["t"])) if "t" in co else bx + bw * 0.5
+            sketch_speech_bubble_svg(
+                canvas,
+                sub_rng(seed, f"tbub_{ci}"),
+                bx,
+                by,
+                bw,
+                lines,
+                tail_x=max(bx + 18, min(bx + bw - 18, target_x)),
+                tail_y=lanes_y0 - 22.0,
+                tone=co.get("tone", "amber"),
+            )
+            bx += bw + 18
 
     # Time axis arrow at top of lanes
     canvas.add(
@@ -1395,13 +1530,31 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
             )
         )
 
-    # Partitions (drawn between rows across [t1, t2])
+    # Collect all obstacles inside swimlane body (left node badges + time axis)
+    obstacles: list[tuple[float, float, float, float]] = [
+        (lane_x2 - 90.0, lanes_y0 - 38.0, lane_x2, lanes_y0 - 16.0),
+    ]
+    for i, nd in enumerate(nodes):
+        yc = node_y[nd["id"]]
+        obstacles.append((pad_x, yc - 26.0, pad_x + label_col - 10.0, yc + 26.0))
+    bounds = (lane_x1 + 4.0, lanes_y0 - 12.0, w - pad_x - 4.0, lanes_bottom - 4.0)
+
+    # Partitions (drawn between rows across [t1, t2]; supports between:[idA,idB] and after_row)
+    pending_pills: list[tuple[int, float, float, str, str, str, float, bool, bool]] = []
     for pi, pt in enumerate(partitions):
         prng = sub_rng(seed, f"part_{pi}")
         px1, px2 = tx(float(pt["t1"])), tx(float(pt["t2"]))
-        after_row = int(pt.get("after_row", 0))
-        py = lanes_y0 + (after_row + 1) * lane_h - lane_h * 0.05
-        # Zig-zag red wall
+        between = pt.get("between")
+        if (
+            isinstance(between, (list, tuple))
+            and len(between) == 2
+            and between[0] in node_y
+            and between[1] in node_y
+        ):
+            py = (node_y[between[0]] + node_y[between[1]]) * 0.5
+        else:
+            after_row = int(pt.get("after_row", 0))
+            py = lanes_y0 + (after_row + 1) * lane_h - lane_h * 0.05
         segs = max(4, int((px2 - px1) / 14))
         pts = []
         for s in range(segs + 1):
@@ -1417,27 +1570,31 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
         )
         canvas.add(sketch_icon_svg("bolt", px1 - 10, py))
         if pt.get("label"):
-            draw_pill_label(
-                canvas,
-                (px1 + px2) * 0.5,
-                py,
-                pt["label"],
-                stroke="#DC2626",
-                fill="#FEE2E2",
-                font_size=11.5,
+            pending_pills.append(
+                (
+                    0,
+                    (px1 + px2) * 0.5,
+                    py,
+                    pt["label"],
+                    "#DC2626",
+                    "#FEE2E2",
+                    11.5,
+                    False,
+                    False,
+                )
             )
         _ = prng
 
-    # Messages
-    placed_pills: list[tuple[float, float, float, float]] = []
+    # Messages (arrows first, labels deferred to collision-free layer)
     for mi, msg in enumerate(messages):
         mrng = sub_rng(seed, f"msg_{mi}")
         y1, y2 = node_y[msg["from"]], node_y[msg["to"]]
         x1, x2 = tx(float(msg["t1"])), tx(float(msg["t2"]))
         pal = tone_of(msg.get("tone"), "ink")
         style = msg.get("style", "solid")
-        dashed = style in ("dashed", "drop", "slow")
-        if style == "drop":
+        is_drop = style == "drop" or bool(msg.get("lost"))
+        dashed = is_drop or style in ("dashed", "slow") or bool(msg.get("dashed"))
+        if is_drop:
             mx, my = x1 + (x2 - x1) * 0.62, y1 + (y2 - y1) * 0.62
             canvas.add(
                 sketch_arrow_svg(
@@ -1453,6 +1610,7 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
                 )
             )
             canvas.add(sketch_icon_svg("crash", mx, my))
+            obstacles.append((mx - 10.0, my - 10.0, mx + 10.0, my + 10.0))
             lx, ly = (x1 + mx) * 0.5, (y1 + my) * 0.5 - 12
         else:
             canvas.add(
@@ -1464,31 +1622,21 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
             lx = x1 + (x2 - x1) * frac
             ly = y1 + (y2 - y1) * frac - 12
         if msg.get("label"):
-            # Avoid overlapping previous pill labels
-            for dy_try in (0, -22, 22, -40, 40):
-                cand_y = ly + dy_try
-                pw = measure_px(msg["label"], 11.5, mono=True) + 14
-                cand = (lx - pw * 0.5, cand_y - 10, lx + pw * 0.5, cand_y + 10)
-                if not any(
-                    min(cand[2], p[2]) - max(cand[0], p[0]) > 2
-                    and min(cand[3], p[3]) - max(cand[1], p[1]) > 2
-                    for p in placed_pills
-                ):
-                    ly = cand_y
-                    break
-            box = draw_pill_label(
-                canvas,
-                lx,
-                ly,
-                msg["label"],
-                stroke="#DC2626" if style == "drop" else pal["stroke"],
-                fill="#FEE2E2" if style == "drop" else PAPER_BG,
-                font_size=11.5,
-                mono=bool(msg.get("mono", False)),
+            pending_pills.append(
+                (
+                    1,
+                    lx,
+                    ly,
+                    msg["label"],
+                    "#DC2626" if is_drop else pal["stroke"],
+                    "#FEE2E2" if is_drop else PAPER_BG,
+                    11.5,
+                    bool(msg.get("mono", False)),
+                    True,
+                )
             )
-            placed_pills.append(box)
 
-    # Events (dots, crash X, GC pause hatched bar, commit star)
+    # Events (markers first, labels deferred to collision-free layer)
     for ei, ev in enumerate(events):
         erng = sub_rng(seed, f"ev_{ei}")
         ex, ey = tx(float(ev["t"])), node_y[ev["node"]]
@@ -1496,15 +1644,17 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
         pal = tone_of(ev.get("tone"), "blue")
         if kind == "crash":
             canvas.add(sketch_icon_svg("crash", ex, ey))
+            obstacles.append((ex - 10.0, ey - 10.0, ex + 10.0, ey + 10.0))
         elif kind == "gc_pause":
             ex2 = tx(float(ev.get("t2", float(ev["t"]) + 1.5)))
+            gw = max(28.0, ex2 - ex)
             canvas.add(
                 sketch_rect_svg(
                     canvas,
                     erng,
                     ex,
                     ey - 13,
-                    max(28.0, ex2 - ex),
+                    gw,
                     26,
                     stroke="#6D28D9",
                     fill="#EDE9FE",
@@ -1514,6 +1664,7 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
                 )
             )
             canvas.add(sketch_icon_svg("zzz", (ex + max(ex + 28, ex2)) * 0.5, ey))
+            obstacles.append((ex, ey - 13.0, ex + gw, ey + 13.0))
         elif kind == "commit":
             canvas.add(
                 sketch_ellipse_svg(
@@ -1527,6 +1678,7 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
                     fill_opacity=0.9,
                 )
             )
+            obstacles.append((ex - 9.0, ey - 9.0, ex + 9.0, ey + 9.0))
         else:
             canvas.add(
                 sketch_ellipse_svg(
@@ -1540,17 +1692,33 @@ def render_spacetime(spec: dict, seed: str) -> SketchCanvas:
                     fill_opacity=1.0,
                 )
             )
+            obstacles.append((ex - 7.0, ey - 7.0, ex + 7.0, ey + 7.0))
         if ev.get("label"):
-            side = -24 if ev.get("pos", "above") == "above" else 26
-            draw_pill_label(
-                canvas,
-                ex,
-                ey + side,
-                ev["label"],
-                stroke=pal["stroke"],
-                fill=pal["fill"],
-                font_size=11.0,
+            side = -24.0 if ev.get("pos", "above") == "above" else 26.0
+            pending_pills.append(
+                (
+                    2,
+                    ex,
+                    ey + side,
+                    ev["label"],
+                    pal["stroke"],
+                    pal["fill"],
+                    11.0,
+                    False,
+                    True,
+                )
             )
+
+    # Place all pills on top with collision avoidance
+    for _prio, ax, ay, txt, st_col, fl_col, fs, is_mono, draw_ldr in pending_pills:
+        px, py, _box = _place_pill_avoiding(
+            ax, ay, txt, fs, bounds, obstacles, mono=is_mono
+        )
+        if draw_ldr:
+            _draw_leader_if_shifted(canvas, ax, ay, px, py, st_col, threshold=26.0)
+        draw_pill_label(
+            canvas, px, py, txt, stroke=st_col, fill=fl_col, font_size=fs, mono=is_mono
+        )
 
     # Bottom speech bubbles (witty character commentary!)
     cur_y = lanes_bottom
@@ -1601,7 +1769,16 @@ def render_log_tape(spec: dict, seed: str) -> SketchCanvas:
     w = float(spec.get("width", 1040))
     pad_x = 34.0
     row_h = 56.0
-    label_w = 152.0
+    max_lbl_px = 0.0
+    for p in panels:
+        for rep in p["replicas"]:
+            icon_pad = 18.0 if rep.get("icon") else 0.0
+            max_lbl_px = max(
+                max_lbl_px,
+                icon_pad + measure_px(rep["label"], 14.0, bold=True),
+                measure_px(rep.get("role", ""), 11.2),
+            )
+    label_w = max(152.0, min(256.0, max_lbl_px + 24.0))
 
     # Measure height
     dummy = SketchCanvas(w, 1200, spec["title"], seed)
@@ -1629,6 +1806,7 @@ def render_log_tape(spec: dict, seed: str) -> SketchCanvas:
     )
 
     state_tones = {
+        "normal": ("blue", "solid"),
         "committed": ("green", "solid"),
         "uncommitted": ("blue", "hachure"),
         "conflict": ("red", "hachure"),
@@ -1713,15 +1891,23 @@ def render_log_tape(spec: dict, seed: str) -> SketchCanvas:
                     if "term" in ent
                     else f"#{ent.get('idx', ci + 1)}"
                 )
+                top_fs = 10.8
+                top_w = measure_px(top_lbl, top_fs, bold=True, mono=True)
+                if top_w > cell_w - 8.0 and top_w > 0.0:
+                    top_fs = max(8.8, top_fs * (cell_w - 8.0) / top_w)
                 canvas.add(
                     f'<text x="{f1(cx + cell_w * 0.5)}" y="{f1(ry + 15)}" text-anchor="middle" '
-                    f'font-family="{escape(FONT_MONO)}" font-size="10.8" font-weight="700" '
+                    f'font-family="{escape(FONT_MONO)}" font-size="{f1(top_fs)}" font-weight="700" '
                     f'fill="{epal["text"]}">{escape(top_lbl)}</text>'
                 )
                 cmd = str(ent.get("cmd", ""))
+                cmd_fs = 11.5
+                cmd_w = measure_px(cmd, cmd_fs, mono=True)
+                if cmd_w > cell_w - 8.0 and cmd_w > 0.0:
+                    cmd_fs = max(8.8, cmd_fs * (cell_w - 8.0) / cmd_w)
                 canvas.add(
                     f'<text x="{f1(cx + cell_w * 0.5)}" y="{f1(ry + 32)}" text-anchor="middle" '
-                    f'font-family="{escape(FONT_MONO)}" font-size="11.5" '
+                    f'font-family="{escape(FONT_MONO)}" font-size="{f1(cmd_fs)}" '
                     f'fill="#2B2D42">{escape(cmd)}</text>'
                 )
 
@@ -1825,39 +2011,91 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
             py = cy + r * math.sin(ang)
         pos[nd["id"]] = (px, py)
 
-    # Enclosing quorum loops (organic convex hull so non-member nodes stay outside!)
+    # Keep ring nodes strictly clear of side sticky notes when has_side is True
+    if has_side:
+        side_x_bound = w * 0.66 - 14.0
+        for nd in nodes:
+            px, py = pos[nd["id"]]
+            est_w = max(72.0, measure_px(nd["label"], 13.0, bold=True) + 26)
+            if nd.get("tag"):
+                est_w = max(est_w, measure_px(nd["tag"], 10.8) + 22)
+            if px + est_w * 0.5 > side_x_bound:
+                pos[nd["id"]] = (side_x_bound - est_w * 0.5, py)
+
+    # Enclosing quorum loops (organic convex hull / 2-point capsule; group pills deferred!)
+    pending_group_pills: list[
+        tuple[float, float, str, str, str, tuple[float, float, float, float]]
+    ] = []
     for gi, grp in enumerate(groups):
         pts = [pos[m] for m in grp["members"] if m in pos]
         if not pts:
             continue
         pal = tone_of(grp.get("tone"), ["blue", "green", "amber", "purple"][gi % 4])
         grng = sub_rng(seed, f"grp_{gi}")
-        # Compute 2D convex hull of member centers, then expand outward smoothly
         hull = _convex_hull(pts)
-        mx = sum(p[0] for p in hull) / len(hull)
-        my = sum(p[1] for p in hull) / len(hull)
-        expanded: list[tuple[float, float]] = []
-        pad_r = 98.0
-        for px, py in hull:
-            vx, vy = px - mx, py - my
-            dist = math.hypot(vx, vy) or 1.0
-            expanded.append((px + (vx / dist) * pad_r, py + (vy / dist) * pad_r))
-        if len(expanded) == 1:
-            ex, ey = expanded[0]
+        dash = ' stroke-dasharray="7 5"' if grp.get("dashed") else ""
+        if len(hull) == 1:
+            ex, ey = hull[0]
             canvas.add(
                 sketch_ellipse_svg(
                     grng,
                     ex,
                     ey,
-                    68,
-                    48,
+                    72,
+                    50,
                     stroke=pal["stroke"],
                     fill=pal["fill"],
-                    fill_opacity=0.35,
+                    fill_opacity=0.34,
                 )
             )
+            gbox = (ex - 72.0, ey - 50.0, ex + 72.0, ey + 50.0)
+        elif len(hull) == 2:
+            # Build an organic rounded capsule around 2 nodes instead of collapsing to a line
+            (x0, y0), (x1, y1) = hull[0], hull[1]
+            vx, vy = x1 - x0, y1 - y0
+            dist = math.hypot(vx, vy) or 1.0
+            ux, uy = vx / dist, vy / dist
+            nx, ny = -uy, ux
+            end_pad = 64.0
+            side_pad = 58.0
+            cap = [
+                (x0 - ux * end_pad, y0 - uy * end_pad),
+                (x0 + nx * side_pad, y0 + ny * side_pad),
+                (x1 + nx * side_pad, y1 + ny * side_pad),
+                (x1 + ux * end_pad, y1 + uy * end_pad),
+                (x1 - nx * side_pad, y1 - ny * side_pad),
+                (x0 - nx * side_pad, y0 - ny * side_pad),
+            ]
+            mids = [
+                (
+                    (cap[i][0] + cap[(i + 1) % len(cap)][0]) * 0.5,
+                    (cap[i][1] + cap[(i + 1) % len(cap)][1]) * 0.5,
+                )
+                for i in range(len(cap))
+            ]
+            d = f"M {f1(mids[-1][0])} {f1(mids[-1][1])}"
+            for i in range(len(cap)):
+                d += f" Q {f1(cap[i][0])} {f1(cap[i][1])}, {f1(mids[i][0])} {f1(mids[i][1])}"
+            d += " Z"
+            canvas.add(
+                f'<path d="{d}" fill="{pal["fill"]}" fill-opacity="0.34" '
+                f'stroke="{pal["stroke"]}" stroke-width="2.1" stroke-linejoin="round"{dash}/>'
+            )
+            gbox = (
+                min(p[0] for p in cap),
+                min(p[1] for p in cap),
+                max(p[0] for p in cap),
+                max(p[1] for p in cap),
+            )
         else:
-            # Smooth closed quadratic spline passing through edge midpoints
+            mx = sum(p[0] for p in hull) / len(hull)
+            my = sum(p[1] for p in hull) / len(hull)
+            expanded: list[tuple[float, float]] = []
+            pad_r = 92.0
+            for px, py in hull:
+                vx, vy = px - mx, py - my
+                dist = math.hypot(vx, vy) or 1.0
+                expanded.append((px + (vx / dist) * pad_r, py + (vy / dist) * pad_r))
             mids = [
                 (
                     (expanded[i][0] + expanded[(i + 1) % len(expanded)][0]) * 0.5,
@@ -1869,12 +2107,10 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
             for i in range(len(expanded)):
                 d += f" Q {f1(expanded[i][0])} {f1(expanded[i][1])}, {f1(mids[i][0])} {f1(mids[i][1])}"
             d += " Z"
-            dash = ' stroke-dasharray="7 5"' if grp.get("dashed") else ""
             canvas.add(
                 f'<path d="{d}" fill="{pal["fill"]}" fill-opacity="0.34" '
                 f'stroke="{pal["stroke"]}" stroke-width="2.1" stroke-linejoin="round"{dash}/>'
             )
-            # Second light hand-drawn trace
             d2 = f"M {f1(mids[-1][0] + 1.2)} {f1(mids[-1][1] - 0.8)}"
             for i in range(len(expanded)):
                 jx, jy = grng.uniform(-2.0, 2.0), grng.uniform(-2.0, 2.0)
@@ -1887,28 +2123,21 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
                 f'<path d="{d2}" fill="none" stroke="{pal["stroke"]}" '
                 f'stroke-width="1.2" opacity="0.5"{dash}/>'
             )
-        gx1 = min(p[0] for p in expanded)
-        gx2 = max(p[0] for p in expanded)
-        gy1 = min(p[1] for p in expanded)
-        gy2 = max(p[1] for p in expanded)
-        lx = (
-            gx1 + 18
-            if gi % 2 == 0
-            else gx2 - measure_px(grp["label"], 12.5, bold=True) - 18
-        )
-        ly = gy1 - 2 if gi % 2 == 0 else gy2 + 12
-        ly = max(cur_y + 16.0, min(cur_y + body_h - 14.0, ly))
-        draw_pill_label(
-            canvas,
-            lx + measure_px(grp["label"], 12.5) * 0.5,
-            ly,
-            grp["label"],
-            stroke=pal["stroke"],
-            fill=pal["fill"],
-            font_size=12.0,
+            gbox = (
+                min(p[0] for p in expanded),
+                min(p[1] for p in expanded),
+                max(p[0] for p in expanded),
+                max(p[1] for p in expanded),
+            )
+        gx1, gy1, gx2, gy2 = gbox
+        pref_x = (gx1 + gx2) * 0.5
+        pref_y = (gy1 - 14.0) if gi % 2 == 0 else (gy2 + 14.0)
+        pending_group_pills.append(
+            (pref_x, pref_y, grp["label"], pal["stroke"], pal["fill"], gbox)
         )
 
-    # Edges
+    # Edges (arrows only; edge pills deferred until after nodes so nodes never cover labels)
+    pending_edge_pills: list[tuple[float, float, str, str]] = []
     for ei, ed in enumerate(edges):
         if ed["from"] not in pos or ed["to"] not in pos:
             continue
@@ -1916,11 +2145,13 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
         x2, y2 = pos[ed["to"]]
         pal = tone_of(ed.get("tone"), "slate")
         dx, dy = x2 - x1, y2 - y1
-        d = math.hypot(dx, dy)
+        d = math.hypot(dx, dy) or 1.0
         if d > 60:
             shrink = 30.0 / d
             x1, y1 = x1 + dx * shrink, y1 + dy * shrink
             x2, y2 = x2 - dx * shrink, y2 - dy * shrink
+        curve = float(ed.get("curve", 0.0))
+        is_dashed = (ed.get("style") == "dashed") or bool(ed.get("dashed"))
         canvas.add(
             sketch_arrow_svg(
                 sub_rng(seed, f"ed_{ei}"),
@@ -1930,23 +2161,39 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
                 y2,
                 stroke=pal["stroke"],
                 width=1.8,
-                dashed=(ed.get("style") == "dashed"),
-                curve=float(ed.get("curve", 0.0)),
+                dashed=is_dashed,
+                curve=curve,
             )
         )
         if ed.get("label"):
-            draw_pill_label(
-                canvas,
-                (x1 + x2) * 0.5,
-                (y1 + y2) * 0.5 - 8,
-                ed["label"],
-                stroke=pal["stroke"],
-                font_size=11.0,
+            nx, ny = (
+                -(y2 - y1) / (math.hypot(x2 - x1, y2 - y1) or 1.0),
+                (x2 - x1) / (math.hypot(x2 - x1, y2 - y1) or 1.0),
             )
+            ex_mid = (x1 + x2) * 0.5 + nx * (curve * 0.5)
+            ey_mid = (y1 + y2) * 0.5 + ny * (curve * 0.5) - 6.0
+            pending_edge_pills.append((ex_mid, ey_mid, ed["label"], pal["stroke"]))
 
     # Keys on hash ring
+    obstacles: list[tuple[float, float, float, float]] = []
+    if mode == "ring":
+        cl_w = (
+            measure_px(spec.get("center_label", "0 ~ 2^32 - 1"), 15.0, bold=True) + 12.0
+        )
+        if spec.get("center_sub"):
+            cl_w = max(cl_w, measure_px(spec["center_sub"], 12.0) + 12.0)
+        obstacles.append(
+            (
+                cx - cl_w * 0.5,
+                cy - 22.0,
+                cx + cl_w * 0.5,
+                cy + (26.0 if spec.get("center_sub") else 8.0),
+            )
+        )
+    pending_key_pills: list[tuple[float, float, str, str, str]] = []
     for ki, ky in enumerate(keys):
         ang = math.radians(float(ky["angle"]))
+        kpal = tone_of(ky.get("tone"), "amber")
         kx = cx + (radius + 32) * math.cos(ang)
         ky_y = cy + (radius + 32) * math.sin(ang)
         tx_r = cx + radius * math.cos(ang)
@@ -1958,27 +2205,41 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
                 ky_y,
                 tx_r,
                 ty_r,
-                stroke="#B45309",
+                stroke=kpal["stroke"],
                 width=1.6,
             )
         )
-        draw_pill_label(
-            canvas,
-            kx,
-            ky_y,
-            ky["label"],
-            stroke="#B45309",
-            fill="#FEF3C7",
-            font_size=11.2,
-            mono=True,
+        target_id = ky.get("target_node")
+        if target_id and target_id in pos:
+            nx_t, ny_t = pos[target_id]
+            dx_k, dy_k = nx_t - tx_r, ny_t - ty_r
+            dist_k = math.hypot(dx_k, dy_k) or 1.0
+            if dist_k > 24.0:
+                canvas.add(
+                    sketch_arrow_svg(
+                        sub_rng(seed, f"kt_{ki}"),
+                        tx_r,
+                        ty_r,
+                        nx_t - dx_k / dist_k * 22.0,
+                        ny_t - dy_k / dist_k * 22.0,
+                        stroke=kpal["stroke"],
+                        width=1.5,
+                        dashed=True,
+                        curve=16.0,
+                    )
+                )
+        pending_key_pills.append(
+            (kx, ky_y, ky["label"], kpal["stroke"], kpal["fill"])
         )
 
-    # Nodes
+    # Nodes (record every node box + top icon as an obstacle for all pills)
     for ni, nd in enumerate(nodes):
         px, py = pos[nd["id"]]
         pal = tone_of(nd.get("tone"), "blue")
         nrng = sub_rng(seed, f"qnd_{ni}")
         nw = max(72.0, measure_px(nd["label"], 13.0, bold=True) + 26)
+        if nd.get("tag"):
+            nw = max(nw, measure_px(nd["tag"], 10.8) + 22)
         nh = 44.0 if nd.get("tag") else 34.0
         canvas.add(
             sketch_rect_svg(
@@ -1993,10 +2254,12 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
                 rx=16,
             )
         )
+        top_extra = 0.0
         if nd.get("icon"):
             canvas.add(
                 sketch_icon_svg(nd["icon"], px, py - nh * 0.5 - 9, pal["stroke"])
             )
+            top_extra = 18.0
         canvas.add(
             f'<text x="{f1(px)}" y="{f1(py + (-2 if nd.get("tag") else 5))}" text-anchor="middle" '
             f'font-family="{escape(FONT_HAND)}" font-size="13.5" font-weight="700" '
@@ -2007,8 +2270,16 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
                 f'<text x="{f1(px)}" y="{f1(py + 14)}" text-anchor="middle" '
                 f'font-size="10.8" fill="{MUTED_TEXT}">{escape(nd["tag"])}</text>'
             )
+        obstacles.append(
+            (
+                px - nw * 0.5 - 3.0,
+                py - nh * 0.5 - top_extra - 2.0,
+                px + nw * 0.5 + 3.0,
+                py + nh * 0.5 + 3.0,
+            )
+        )
 
-    # Side sticky notes if provided
+    # Side sticky notes if provided (also obstacles so pills never cross into side notes)
     if has_side:
         sx = w * 0.67
         sw = w - pad_x - sx
@@ -2025,7 +2296,69 @@ def render_quorum_ring(spec: dict, seed: str) -> SketchCanvas:
                 title=sn.get("title", "关键结论"),
                 tone=sn.get("tone", "amber"),
             )
+            obstacles.append((sx - 6.0, sy - 6.0, sx + sw + 6.0, sy + sh + 6.0))
             sy += sh + 18
+
+    # Now place all group pills & edge pills on top, strictly avoiding all nodes/icons/side notes
+    ring_right = (w * 0.65) if has_side else (w - pad_x)
+    q_bounds = (pad_x + 4.0, cur_y + 4.0, ring_right, cur_y + body_h - 4.0)
+    for pref_x, pref_y, glbl, gstroke, gfill, _gbox in pending_group_pills:
+        gx, gy, _ = _place_pill_avoiding(
+            pref_x,
+            pref_y,
+            glbl,
+            12.0,
+            q_bounds,
+            obstacles,
+            prefer_dy=(
+                0.0,
+                -24.0,
+                24.0,
+                -48.0,
+                48.0,
+                -76.0,
+                76.0,
+                -110.0,
+                110.0,
+                -150.0,
+                150.0,
+            ),
+            prefer_dx=(0.0, -45.0, 45.0, -95.0, 95.0, -150.0, 150.0, -210.0, 210.0),
+        )
+        draw_pill_label(
+            canvas, gx, gy, glbl, stroke=gstroke, fill=gfill, font_size=12.0
+        )
+
+    for ex_mid, ey_mid, elbl, estroke in pending_edge_pills:
+        px, py, _ = _place_pill_avoiding(
+            ex_mid,
+            ey_mid,
+            elbl,
+            11.0,
+            q_bounds,
+            obstacles,
+            prefer_dy=(0.0, -22.0, 22.0, -44.0, 44.0, -68.0, 68.0),
+            prefer_dx=(0.0, -38.0, 38.0, -80.0, 80.0, -130.0, 130.0),
+        )
+        _draw_leader_if_shifted(canvas, ex_mid, ey_mid, px, py, estroke, threshold=34.0)
+        draw_pill_label(canvas, px, py, elbl, stroke=estroke, font_size=11.0)
+
+    for kx, ky_y, klbl, kstroke, kfill in pending_key_pills:
+        px, py, _ = _place_pill_avoiding(
+            kx,
+            ky_y,
+            klbl,
+            11.2,
+            q_bounds,
+            obstacles,
+            mono=True,
+            prefer_dy=(0.0, -22.0, 22.0, -44.0, 44.0),
+            prefer_dx=(0.0, -36.0, 36.0, -76.0, 76.0),
+        )
+        _draw_leader_if_shifted(canvas, kx, ky_y, px, py, kstroke, threshold=28.0)
+        draw_pill_label(
+            canvas, px, py, klbl, stroke=kstroke, fill=kfill, font_size=11.2, mono=True
+        )
 
     draw_footer_note(
         canvas, sub_rng(seed, "ftr"), spec.get("note", ""), cur_y + body_h + 6
@@ -2337,7 +2670,8 @@ def render_decision_tree(spec: dict, seed: str) -> SketchCanvas:
             centers[nid] = (cx, cy, nw, nh)
             sx += nw + 22
 
-    # Edges first
+    # Edges first (arrows only; pill labels deferred until after nodes!)
+    pending_dt_pills: list[tuple[float, float, str, str]] = []
     for ei, ed in enumerate(edges):
         if ed["from"] not in centers or ed["to"] not in centers:
             continue
@@ -2358,20 +2692,17 @@ def render_decision_tree(spec: dict, seed: str) -> SketchCanvas:
         if ed.get("label"):
             lx = x1 + (x2 - x1) * 0.45
             ly = (y1 + h1 * 0.5 + y2 - h2 * 0.5) * 0.5
-            draw_pill_label(
-                canvas,
-                lx,
-                ly,
-                ed["label"],
-                stroke=pal["stroke"],
-                fill=PAPER_BG,
-                font_size=11.5,
-            )
+            pending_dt_pills.append((lx, ly, ed["label"], pal["stroke"]))
 
-    # Nodes
+    # Nodes (collect all node boxes as obstacles for edge pills)
+    dt_obstacles: list[tuple[float, float, float, float]] = []
     for nid, (cx, cy, nw, nh) in centers.items():
         nd = nodes[nid]
-        kind = nd.get("kind", "choice")
+        raw_kind = nd.get("kind", "choice")
+        kind = {
+            "recommend": "choice",
+            "antipattern": "anti_pattern",
+        }.get(raw_kind, raw_kind)
         _, _, lbl_ls, det_ls = box_dim[nid]
         nrng = sub_rng(seed, f"dn_{nid}")
         default_tone = {
@@ -2386,6 +2717,9 @@ def render_decision_tree(spec: dict, seed: str) -> SketchCanvas:
                     nrng, cx, cy, nw * 0.56, nh * 0.56, pal["stroke"], pal["fill"]
                 )
             )
+            dt_obstacles.append(
+                (cx - nw * 0.56, cy - nh * 0.56, cx + nw * 0.56, cy + nh * 0.56)
+            )
             ty = cy - (len(lbl_ls) - 1) * 9.5 + 4
             for ln in lbl_ls:
                 canvas.add(
@@ -2396,6 +2730,7 @@ def render_decision_tree(spec: dict, seed: str) -> SketchCanvas:
                 ty += 19
         else:
             x, y = cx - nw * 0.5, cy - nh * 0.5
+            dt_obstacles.append((x, y, x + nw, y + nh))
             canvas.add(
                 sketch_rect_svg(
                     canvas,
@@ -2425,6 +2760,23 @@ def render_decision_tree(spec: dict, seed: str) -> SketchCanvas:
                     f'font-size="11.8" fill="#2B2D42">{escape(ln)}</text>'
                 )
                 ty += 17
+
+    # Edge pill labels on top, strictly avoiding all nodes and sibling pills
+    dt_bounds = (pad_x, top_y, w - pad_x, cur_y - layer_gap + 10)
+    for lx, ly, elbl, estroke in pending_dt_pills:
+        px, py, _ = _place_pill_avoiding(
+            lx,
+            ly,
+            elbl,
+            11.5,
+            dt_bounds,
+            dt_obstacles,
+            prefer_dy=(0.0, -18.0, 18.0, -34.0, 34.0),
+            prefer_dx=(0.0, -36.0, 36.0, -76.0, 76.0, -120.0, 120.0),
+        )
+        draw_pill_label(
+            canvas, px, py, elbl, stroke=estroke, fill=PAPER_BG, font_size=11.5
+        )
 
     draw_footer_note(
         canvas, sub_rng(seed, "ftr"), spec.get("note", ""), cur_y - layer_gap + 14
@@ -2458,7 +2810,11 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
         "状态机涂鸦",
     )
     grid_h = (max_row + 1) * row_h + 24
-    guard_h = (28 + len(guards) * 22 + 12) if guards else 0.0
+    guard_lines_list = [
+        wrap_text(f"✓ {g}", w - pad_x * 2 - 36, 12.5) for g in guards
+    ]
+    guard_total_lines = sum(len(ls) for ls in guard_lines_list)
+    guard_h = (32 + guard_total_lines * 21 + 14) if guards else 0.0
     note_h = 0.0
     if spec.get("note"):
         nl = wrap_text(f"注：{spec['note']}", w - pad_x * 2 - 20, 12.5)
@@ -2484,7 +2840,8 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
         nh = 46.0 + len(sub_ls) * 17.0
         centers[st["id"]] = (cx, cy, nw, nh)
 
-    # Transitions
+    # Transitions (arrows only; pill labels deferred until after state boxes!)
+    pending_tr_pills: list[tuple[float, float, str, str]] = []
     for ti, tr in enumerate(transitions):
         if tr["from"] not in centers or tr["to"] not in centers:
             continue
@@ -2493,7 +2850,6 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
         x1, y1, w1, h1 = centers[tr["from"]]
         x2, y2, w2, h2 = centers[tr["to"]]
         if tr["from"] == tr["to"]:
-            # Self-loop above state
             lx1, ly1 = x1 - 24, y1 - h1 * 0.5 - 2
             lx2, ly2 = x1 + 24, y1 - h1 * 0.5 - 2
             canvas.add(
@@ -2509,19 +2865,16 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
                 )
             )
             if tr.get("label"):
-                draw_pill_label(
-                    canvas,
-                    x1,
-                    y1 - h1 * 0.5 - 38,
-                    tr["label"],
-                    stroke=pal["stroke"],
-                    font_size=11.5,
+                pending_tr_pills.append(
+                    (x1, y1 - h1 * 0.5 - 38, tr["label"], pal["stroke"])
                 )
         else:
             dx, dy = x2 - x1, y2 - y1
+            d = math.hypot(dx, dy) or 1.0
             sx, sy = _ray_rect_exit(x1, y1, w1 * 0.5 + 3, h1 * 0.5 + 3, dx, dy)
             ex, ey = _ray_rect_exit(x2, y2, w2 * 0.5 + 5, h2 * 0.5 + 5, -dx, -dy)
             curve = float(tr.get("curve", 24.0))
+            is_dashed = (tr.get("style") == "dashed") or bool(tr.get("dashed"))
             canvas.add(
                 sketch_arrow_svg(
                     trng,
@@ -2531,26 +2884,18 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
                     ey,
                     stroke=pal["stroke"],
                     width=1.9,
-                    dashed=(tr.get("style") == "dashed"),
+                    dashed=is_dashed,
                     curve=curve,
                 )
             )
             if tr.get("label"):
-                edge_d = math.hypot(ex - sx, ey - sy) or 1.0
-                nx, ny = -(ey - sy) / edge_d, (ex - sx) / edge_d
+                nx, ny = -(ey - sy) / d, (ex - sx) / d
                 mx = (sx + ex) * 0.5 + nx * (curve * 0.55)
                 my = (sy + ey) * 0.5 + ny * (curve * 0.55)
-                draw_pill_label(
-                    canvas,
-                    mx,
-                    my,
-                    tr["label"],
-                    stroke=pal["stroke"],
-                    fill=PAPER_BG,
-                    font_size=11.5,
-                )
+                pending_tr_pills.append((mx, my, tr["label"], pal["stroke"]))
 
-    # State boxes
+    # State boxes (collect as obstacles for transition pills)
+    sm_obstacles: list[tuple[float, float, float, float]] = []
     for st in states:
         cx, cy, nw, nh = centers[st["id"]]
         pal = tone_of(st.get("tone"), "blue")
@@ -2569,10 +2914,20 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
                 fill_style="hachure",
             )
         )
+        top_extra = 0.0
         if st.get("icon"):
             canvas.add(
                 sketch_icon_svg(st["icon"], cx, cy - nh * 0.5 - 10, pal["stroke"])
             )
+            top_extra = 18.0
+        sm_obstacles.append(
+            (
+                cx - nw * 0.5 - 3.0,
+                cy - nh * 0.5 - top_extra - 2.0,
+                cx + nw * 0.5 + 3.0,
+                cy + nh * 0.5 + 3.0,
+            )
+        )
         sub_ls = wrap_text(st.get("sub", ""), nw - 22, 11.8) if st.get("sub") else []
         ty = cy - len(sub_ls) * 8.5 + 4
         canvas.add(
@@ -2587,9 +2942,27 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
                 f'font-size="11.8" fill="#2B2D42">{escape(ln)}</text>'
             )
 
+    # Place all transition pills on top, strictly avoiding state boxes, icons, and other pills
+    sm_bounds = (pad_x - 10.0, cur_y - 4.0, w - pad_x + 10.0, cur_y + grid_h - 4.0)
+    for mx, my, tlbl, tstroke in pending_tr_pills:
+        px, py, _ = _place_pill_avoiding(
+            mx,
+            my,
+            tlbl,
+            11.5,
+            sm_bounds,
+            sm_obstacles,
+            prefer_dy=(0.0, -22.0, 22.0, -44.0, 44.0, -68.0, 68.0),
+            prefer_dx=(0.0, -40.0, 40.0, -84.0, 84.0, -130.0, 130.0),
+        )
+        _draw_leader_if_shifted(canvas, mx, my, px, py, tstroke, threshold=34.0)
+        draw_pill_label(
+            canvas, px, py, tlbl, stroke=tstroke, fill=PAPER_BG, font_size=11.5
+        )
+
     cur_y += grid_h
     if guards:
-        gh = 26 + len(guards) * 22 + 8
+        gh = 30 + guard_total_lines * 21 + 8
         canvas.add(
             sketch_rect_svg(
                 canvas,
@@ -2610,11 +2983,13 @@ def render_state_machine(spec: dict, seed: str) -> SketchCanvas:
             f'font-size="13.5" font-weight="700" fill="#14532D">{escape(guards_title)}</text>'
         )
         gy = cur_y + 42
-        for g in guards:
-            canvas.add(
-                f'<text x="{f1(pad_x + 16)}" y="{f1(gy)}" font-size="12.5" fill="#14532D">✓ {escape(g)}</text>'
-            )
-            gy += 22
+        for g_lines in guard_lines_list:
+            for li, ln in enumerate(g_lines):
+                gx = pad_x + 16 if li == 0 else pad_x + 30
+                canvas.add(
+                    f'<text x="{f1(gx)}" y="{f1(gy)}" font-size="12.5" fill="#14532D">{escape(ln)}</text>'
+                )
+                gy += 21
         cur_y += gh + 14
 
     draw_footer_note(canvas, sub_rng(seed, "ftr"), spec.get("note", ""), cur_y)
@@ -2664,6 +3039,74 @@ RENDERERS = {
 }
 
 
+def check_svg_text_overlaps(svg_text: str) -> list[str]:
+    """Parse rendered SVG XML and detect real pairwise <text> bounding-box collisions."""
+    import re
+
+    try:
+        root = ET.fromstring(svg_text)
+    except ET.ParseError as exc:
+        return [f"E-XML: invalid SVG XML ({exc})"]
+
+    boxes: list[tuple[float, float, float, float, str]] = []
+    translate_re = re.compile(
+        r"translate\(\s*([-+]?\d*\.?\d+)(?:[\s,]+([-+]?\d*\.?\d+))?\s*\)"
+    )
+
+    def _walk(elem: ET.Element, dx: float, dy: float, rotated: bool) -> None:
+        tf = elem.attrib.get("transform", "")
+        is_rot = rotated or ("rotate(" in tf)
+        cur_dx, cur_dy = dx, dy
+        for m in translate_re.finditer(tf):
+            cur_dx += float(m.group(1))
+            cur_dy += float(m.group(2)) if m.group(2) is not None else 0.0
+        tag = elem.tag.split("}")[-1]
+        if tag == "text" and not is_rot:
+            txt = "".join(elem.itertext()).strip()
+            if txt and "x" in elem.attrib and "y" in elem.attrib:
+                try:
+                    x = float(elem.attrib["x"]) + cur_dx
+                    y = float(elem.attrib["y"]) + cur_dy
+                    fs = float(elem.attrib.get("font-size", "13").replace("px", ""))
+                except ValueError:
+                    x = y = fs = 0.0
+                if fs > 0.0:
+                    anchor = elem.attrib.get("text-anchor", "start")
+                    weight = elem.attrib.get("font-weight", "400")
+                    fam = elem.attrib.get("font-family", "")
+                    w = measure_px(
+                        txt,
+                        fs,
+                        bold=(weight in ("600", "700", "800", "bold")),
+                        mono=("Mono" in fam or "monospace" in fam),
+                    )
+                    if anchor == "middle":
+                        x1, x2 = x - w * 0.5, x + w * 0.5
+                    elif anchor == "end":
+                        x1, x2 = x - w, x
+                    else:
+                        x1, x2 = x, x + w
+                    y1, y2 = y - fs * 0.85, y + fs * 0.22
+                    boxes.append((x1, y1, x2, y2, txt))
+        for child in elem:
+            _walk(child, cur_dx, cur_dy, is_rot)
+
+    _walk(root, 0.0, 0.0, False)
+
+    errs: list[str] = []
+    for i in range(len(boxes)):
+        ax1, ay1, ax2, ay2, albl = boxes[i]
+        for j in range(i + 1, len(boxes)):
+            bx1, by1, bx2, by2, blbl = boxes[j]
+            ox = min(ax2, bx2) - max(ax1, bx1)
+            oy = min(ay2, by2) - max(ay1, by1)
+            if ox > 6.0 and oy > 5.0:
+                errs.append(
+                    f"E-OVERLAP: text {albl[:24]!r} overlaps {blbl[:24]!r} by {ox:.0f}x{oy:.0f}"
+                )
+    return errs
+
+
 def check_svg_safety(svg_text: str) -> list[str]:
     """Verify SVG is GitHub/MkDocs/Feishu-safe pure vector with opaque paper background."""
     errs: list[str] = []
@@ -2693,7 +3136,7 @@ def render_spec(spec: dict, rel_key: str) -> tuple[str, list[str]]:
     finally:
         _BADGE_OVERRIDE = prev_badge
     svg = canvas.to_svg()
-    errs = canvas.lint() + check_svg_safety(svg)
+    errs = canvas.lint() + check_svg_safety(svg) + check_svg_text_overlaps(svg)
     return svg, errs
 
 

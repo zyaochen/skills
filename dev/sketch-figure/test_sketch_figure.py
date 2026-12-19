@@ -66,6 +66,123 @@ class TestSketchFigureEngine(unittest.TestCase):
         self.assertTrue(any("E-BG" in e for e in errs))
         self.assertTrue(any("E-UNSAFE" in e for e in errs))
 
+    def test_svg_text_overlap_detector_catches_collisions(self):
+        bad_svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" '
+            'viewBox="0 0 400 200">'
+            '<rect x="0" y="0" width="400" height="200" fill="#FCFBF7"/>'
+            '<text x="100" y="80" font-size="14">Leader-East-1</text>'
+            '<text x="115" y="82" font-size="14">Split-Brain-Pill</text>'
+            "</svg>"
+        )
+        errs = eng.check_svg_text_overlaps(bad_svg)
+        self.assertTrue(any("E-OVERLAP" in e for e in errs), f"expected E-OVERLAP, got {errs}")
+
+    def test_spacetime_spec_fields_dashed_lost_between_and_top_callout(self):
+        spec = {
+            "type": "spacetime",
+            "title": "验证 dashed/lost/between 与顶部气泡全部生效且无重叠",
+            "nodes": [
+                {"id": "a", "label": "Node A", "tone": "blue"},
+                {"id": "b", "label": "Node B", "tone": "amber"},
+                {"id": "c", "label": "Node C", "tone": "red"},
+            ],
+            "partitions": [
+                {"t1": 3.0, "t2": 7.0, "between": ["b", "c"], "label": "B/C 网络分区"}
+            ],
+            "messages": [
+                {"from": "a", "to": "b", "t1": 1.0, "t2": 2.5, "label": "虚线探测", "dashed": True},
+                {"from": "b", "to": "c", "t1": 4.0, "t2": 6.0, "label": "丢弃心跳", "lost": True},
+            ],
+            "events": [
+                {"node": "c", "t": 8.0, "t2": 11.5, "kind": "gc_pause", "label": "右侧长停顿"}
+            ],
+            "callouts": [
+                {"node": "a", "t": 2.0, "text": "顶部提示气泡必须真实渲染出来", "side": "top", "tone": "blue"},
+                {"node": "c", "t": 8.5, "text": "底部气泡同样按实际行数动态算高，不会撞到底注。", "side": "bottom", "tone": "amber"},
+            ],
+            "note": "验证顶部气泡、底部气泡与底注之间留白清晰。",
+        }
+        svg, errs = eng.render_spec(spec, "regress/spacetime.json")
+        self.assertEqual(errs, [], f"unexpected errors: {errs}")
+        self.assertIn("stroke-dasharray=", svg)
+        self.assertIn("顶部提示气泡必须真实渲染出来", svg)
+        self.assertIn("B/C 网络分区", svg)
+        self.assertIn("丢弃心跳", svg)
+
+    def test_quorum_ring_two_node_capsule_keys_and_no_overlap(self):
+        spec = {
+            "type": "quorum_ring",
+            "mode": "ring",
+            "width": 1120,
+            "body_height": 470,
+            "title": "两节点分组生成饱满胶囊，环上键与边标签避开节点无遮挡",
+            "nodes": [
+                {"id": "e1", "label": "Orch-East-1", "tag": "原Leader", "angle": 155, "r_scale": 0.95, "tone": "red", "icon": "crash"},
+                {"id": "e2", "label": "Orch-East-2", "tag": "失联", "angle": 205, "r_scale": 0.95, "tone": "red", "icon": "server"},
+                {"id": "c1", "label": "Orch-Cloud-1", "tag": "仲裁票", "angle": 90, "r_scale": 0.92, "tone": "amber"},
+                {"id": "w1", "label": "Orch-West-1", "tag": "新Leader", "angle": 20, "r_scale": 0.95, "tone": "blue", "icon": "crown"},
+                {"id": "w2", "label": "Orch-West-2", "tag": "投票", "angle": -35, "r_scale": 0.95, "tone": "blue"},
+            ],
+            "groups": [
+                {"label": "失联少数派 (2/5)", "members": ["e1", "e2"], "tone": "red"},
+                {"label": "新 Raft 多数派 (3/5)", "members": ["c1", "w1", "w2"], "tone": "blue"},
+            ],
+            "edges": [
+                {"from": "e1", "to": "c1", "label": "100G 断联 43s", "tone": "red", "dashed": True, "curve": -25},
+                {"from": "c1", "to": "w1", "label": "Raft Vote = 3/5", "tone": "blue", "curve": 20},
+            ],
+            "keys": [
+                {"label": "k:order-42", "angle": -110, "target_node": "w2", "tone": "purple"},
+            ],
+            "side_notes": [
+                {"title": "双平面错位", "text": "节点自动避让右侧便签区域，胶囊不会穿入便签。", "tone": "amber"}
+            ],
+        }
+        svg, errs = eng.render_spec(spec, "regress/quorum.json")
+        self.assertEqual(errs, [], f"unexpected errors: {errs}")
+        self.assertIn("stroke-dasharray=", svg)
+        self.assertIn("k:order-42", svg)
+        self.assertIn("失联少数派 (2/5)", svg)
+
+    def test_decision_tree_recommend_and_antipattern_kinds(self):
+        spec = json.loads((EXAMPLES_DIR / "decision_tree.json").read_text(encoding="utf-8"))
+        svg, errs = eng.render_spec(spec, "regress/dt.json")
+        self.assertEqual(errs, [], f"unexpected errors: {errs}")
+        # antipattern node renders with dashed stroke and recommend nodes get hachure pattern
+        self.assertIn('stroke-dasharray="7 5"', svg)
+        self.assertIn("pattern id=", svg)
+
+    def test_log_tape_long_replica_label_and_cmd_stay_overlap_free(self):
+        spec = {
+            "type": "log_tape",
+            "title": "长副本名与长槽位命令自动适配宽度与字号不重叠",
+            "replicas": [
+                {
+                    "label": "Enactor-Primary-AZ-a",
+                    "role": "Control Plane Writer",
+                    "tone": "blue",
+                    "icon": "crown",
+                    "entries": [
+                        {"idx": 1, "term": 1, "cmd": "旧计划 g100 覆盖 g112", "state": "conflict"},
+                        {"idx": 2, "term": 2, "cmd": "无提交期 CAS 拦截", "state": "uncommitted"},
+                        {"idx": 3, "term": 2, "cmd": "正常提交 v113", "state": "normal"},
+                    ],
+                }
+            ],
+        }
+        svg, errs = eng.render_spec(spec, "regress/log_tape.json")
+        self.assertEqual(errs, [], f"unexpected errors: {errs}")
+
+    def test_state_machine_long_guard_wraps_cleanly(self):
+        spec = json.loads((EXAMPLES_DIR / "state_machine.json").read_text(encoding="utf-8"))
+        spec["guards"] = [
+            "这条不变量特意写得很长，用来验证底部绿色约束盒会自动按画布宽度折行并扩展高度，绝不会戳破右边界或撞进底部灰色注释。"
+        ]
+        spec["note"] = "用于验证长约束折行后底注仍保持干净间距。"
+        svg, errs = eng.render_spec(spec, "regress/sm_long_guard.json")
+        self.assertEqual(errs, [], f"unexpected errors: {errs}")
+
 
 class TestSketchFigureCLI(unittest.TestCase):
     def _run(self, *args: str) -> subprocess.CompletedProcess[str]:
@@ -100,6 +217,19 @@ class TestSketchFigureCLI(unittest.TestCase):
 
             r_lint = self._run("lint", str(out_svg))
             self.assertEqual(r_lint.returncode, 0, r_lint.stderr)
+
+            bad_svg = Path(td) / "overlap.svg"
+            bad_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200">'
+                '<rect x="0" y="0" width="400" height="200" fill="#FCFBF7"/>'
+                '<text x="80" y="90" font-size="14">Overlapping Label A</text>'
+                '<text x="90" y="91" font-size="14">Overlapping Label B</text>'
+                "</svg>",
+                encoding="utf-8",
+            )
+            r_bad = self._run("lint", str(bad_svg))
+            self.assertNotEqual(r_bad.returncode, 0)
+            self.assertIn("E-OVERLAP", r_bad.stderr)
 
     def test_batch_nested_and_check_detects_drift(self):
         with tempfile.TemporaryDirectory() as td:
@@ -140,7 +270,7 @@ class TestSkillContract(unittest.TestCase):
         self.assertIsNotNone(fm)
         fm_text = fm.group(1)
         self.assertIsNone(re.search(r"^version:", fm_text, flags=re.MULTILINE))
-        self.assertIn('version: "0.1.0"', fm_text)
+        self.assertIn('version: "0.2.0"', fm_text)
         # Every script in scripts/ must be referenced in SKILL.md
         for py in sorted(SCRIPTS_DIR.glob("*.py")):
             self.assertIn(f"scripts/{py.name}", md, f"{py.name} not referenced in SKILL.md")

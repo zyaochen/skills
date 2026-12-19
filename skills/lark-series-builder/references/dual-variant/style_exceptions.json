@@ -1,0 +1,256 @@
+{
+ "w0": [
+  "callout_paras",
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "pointers",
+  "refs",
+  "sent_mean",
+  "structure",
+  "wb"
+ ],
+ "p0": [
+  "callout_paras",
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "pointers",
+  "refs",
+  "sent_mean",
+  "structure",
+  "wb"
+ ],
+ "w1": [
+  "callouts",
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "p1": [
+  "callouts",
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "w2": [
+  "callouts",
+  "structure",
+  "wb"
+ ],
+ "p2": [
+  "callouts",
+  "structure",
+  "wb"
+ ],
+ "w3": [
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "实现/万字"
+ ],
+ "p3": [
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "实现/万字"
+ ],
+ "w4": [
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "wb",
+  "箭头链/万字"
+ ],
+ "p4": [
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "wb",
+  "箭头链/万字"
+ ],
+ "w5": [
+  "structure"
+ ],
+ "p5": [
+  "structure"
+ ],
+ "w6": [
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "而不是/万字"
+ ],
+ "p6": [
+  "daodu_items",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "而不是/万字"
+ ],
+ "w7": [
+  "refs",
+  "structure",
+  "而不是/万字"
+ ],
+ "p7": [
+  "refs",
+  "structure",
+  "而不是/万字"
+ ],
+ "w8": [
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "pitfalls",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "p8": [
+  "callouts",
+  "chapters",
+  "daodu_items",
+  "h2_per_ch",
+  "pitfalls",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "w9": [
+  "callouts",
+  "chapters",
+  "cjk",
+  "daodu_items",
+  "h2_per_ch",
+  "pitfalls",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "p9": [
+  "callouts",
+  "chapters",
+  "cjk",
+  "daodu_items",
+  "h2_per_ch",
+  "pitfalls",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "w10": [
+  "refs",
+  "structure"
+ ],
+ "p10": [
+  "refs",
+  "structure"
+ ],
+ "w11": [
+  "chapters",
+  "structure",
+  "wb"
+ ],
+ "p11": [
+  "chapters",
+  "structure",
+  "wb"
+ ],
+ "w12": [
+  "chapters",
+  "refs",
+  "structure"
+ ],
+ "p12": [
+  "chapters",
+  "refs",
+  "structure"
+ ],
+ "w13": [
+  "chapters",
+  "refs",
+  "structure"
+ ],
+ "p13": [
+  "chapters",
+  "refs",
+  "structure"
+ ],
+ "w14": [
+  "chapters",
+  "refs",
+  "structure"
+ ],
+ "p14": [
+  "chapters",
+  "refs",
+  "structure"
+ ],
+ "w15": [
+  "callout_paras",
+  "chapters",
+  "cjk",
+  "daodu_items",
+  "refs",
+  "structure",
+  "分号三连/万字"
+ ],
+ "p15": [
+  "chapters",
+  "cjk",
+  "daodu_items",
+  "refs",
+  "structure",
+  "分号三连/万字"
+ ],
+ "w16": [
+  "callouts",
+  "chapters",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "p16": [
+  "callouts",
+  "chapters",
+  "h2_per_ch",
+  "refs",
+  "structure",
+  "wb"
+ ],
+ "w59": [
+  "structure"
+ ],
+ "p59": [
+  "structure"
+ ],
+ "w60": [
+  "sent_p90",
+  "structure"
+ ],
+ "w61": [
+  "structure"
+ ]
+}

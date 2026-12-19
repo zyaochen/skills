@@ -32,15 +32,16 @@ done
 printf '%s' '<h1>第 3 章 · 坏例子</h1><p>瓶颈不是计算而是通信——见 {{C:01}}，用 **粗体**,然后进行优化。</p>' > drafts/01/seg/s03.xml
 python3 "$S/build.py" 01 --quiet >/dev/null 2>&1 && fail "self-cite not caught"
 printf '%s' '<h1>第 3 章 · 坏例子</h1><p>瓶颈不是计算而是通信——用 **粗体**,然后进行优化。</p>' > drafts/01/seg/s03.xml
-out="$(python3 "$S/build.py" 01 --quiet || true)"
-for k in "不是X而是Y" "破折号" "进行" "Markdown" "half-width"; do grep -q "$k" <<<"$out" || fail "lint missed $k"; done
+out="$(python3 "$S/build.py" 01 || true)"
+for k in "WARN  style red line 不是X而是Y" "WARN  style red line 破折号" "WARN  style red line 进行" "ERROR Markdown" "ERROR half-width"; do grep -q "$k" <<<"$out" || fail "lint missed $k"; done
 rm drafts/01/seg/s03.xml
 python3 -c "
 import sys; sys.path.insert(0, '$S')
 from svgkit import check_svg
-bad = '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 500\"><text x=\"1190\" y=\"200\" font-size=\"9\" fill=\"#123456\">overflowing label</text></svg>'
+bad = '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 500\"><text x=\"1190\" y=\"200\" font-size=\"9\" fill=\"#123456\">overflowing label</text>' \\
+      '<text x=\"300\" y=\"300\" font-size=\"14\" fill=\"#1F2329\">struck label</text><line x1=\"250\" y1=\"295\" x2=\"500\" y2=\"295\" stroke=\"#8F959E\" stroke-width=\"2\"/></svg>'
 issues = check_svg(bad)
-need = ['missing title', 'missing 来源', 'off canvas', 'font 9px', 'off-palette']
+need = ['missing title', 'missing 来源', 'off canvas', 'font 9px', 'off-palette', 'E CROSS']
 miss = [n for n in need if not any(n in i for i in issues)]
 sys.exit('missed: %s' % miss if miss else 0)
 " || fail "check_svg missed issues"

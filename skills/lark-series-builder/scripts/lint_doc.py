@@ -5,6 +5,8 @@
 
 All rules and thresholds come from config (template, thresholds, style, board). Style rules scan prose only:
 figures, tables, code, cites are stripped first. Exit 1 when any ERROR line exists.
+Style word rules (`style.red`) and `style_baseline.py` RED default to WARN so strong models are not forced into
+awkward wording; set `style.strict_style: true` in series.json to escalate them back to ERROR.
 """
 import os
 import re
@@ -133,10 +135,12 @@ def lint(cfg, num, xml):
         W.append('bare [n] in prose without a link: use {{r:key}}')
 
     p = strip_prose(body)
+    strict_style = bool(st.get('strict_style', False))
+    style_bucket = E if strict_style else W
     for name, rx in st['red'].items():
         hits = re.findall(rx, body if rx.startswith('<') else p)
         if hits:
-            E.append(f'style red line {name}: {len(hits)} hit(s), e.g. {str(hits[0])[:40]!r}')
+            style_bucket.append(f'style red line {name}: {len(hits)} hit(s), e.g. {str(hits[0])[:40]!r}')
     for rx, name in ((PUNCT, 'half-width punctuation next to CJK'), (QUOTE, 'straight quote next to CJK')):
         hits = rx.findall(p)
         if hits:
@@ -156,6 +160,11 @@ def lint(cfg, num, xml):
     mean = sum(sl) / len(sl) if sl else 0
     if sl and not rng(mean, th['sentence_mean']):
         W.append(f'mean sentence length {mean:.1f} (expected {th["sentence_mean"][0]}-{th["sentence_mean"][1]})')
+    if st.get('exemplars'):  # opt-in: series without style.exemplars are linted exactly as before
+        from style_baseline import check as baseline_check
+        _, red, drift, notes = baseline_check(cfg, num, xml)
+        style_bucket += [f'style baseline RED (voice differs from exemplars, see style_baseline.py {num}): {s}' for s in red]
+        W += [f'style baseline DRIFT: {s}' for s in drift] + [f'style baseline: {s}' for s in notes if s.startswith('exemplar ')]
     summary = (f'SUMMARY errors={len(E)} warns={len(W)} figures={len(wbs)} chapters={len(chapters)} refs={len(listed)} '
                f'prose_chars={n_chars} cjk={cjk(p)} sent_mean={mean:.1f}')
     return E, W, summary

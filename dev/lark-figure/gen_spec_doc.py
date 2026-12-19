@@ -23,11 +23,16 @@ HEAD = """# spec 字段参考
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `type` | 是 | 下面任一图型名 |
-| `title` | 是 | 一句判断，一行放得下（约 24 个汉字） |
+| `title` | 是（`chrome: "minimal"` 时可选） | 一句判断，一行放得下（约 24 个汉字） |
 | `subtitle` | 否 | 一句话说明怎么读这张图，最多两行 |
-| `source` | 建议 | 以“来源：”开头；缺省写“来源：本文整理” |
+| `source` | 建议 | 以“来源：”开头；缺省写“来源：本文整理”（`chrome: "minimal"` 时不自动补） |
 | `callout` | 否 | `{text, label?:"结论", tone?:"contrast"}`，标题下方的结论横幅 |
 | `legend` | 否 | `[{label, tone, style?: solid / dashed / line / dot}]` |
+| `aspect` | 否 | `narrow`（1000）/ `normal`（1200，默认）/ `wide`（1300） |
+| `density` | 否 | `compact`（0.8×）/ `normal`（1.0×，默认）/ `airy`（1.15×），仅影响 compare/table 行高 |
+| `chrome` | 否 | `full`（默认，带图内标题与来源）/ `minimal`（配合外部图注，省略未填的标题与来源，高度紧贴正文） |
+| `title_align` | 否 | `left`（默认）/ `center` |
+| `frameless` | 否 | `false`（默认）/ `true`（去掉外框浅底，漂浮在文档白底上） |
 
 tone 取值：{tones}
 
@@ -35,7 +40,10 @@ tone 取值：{tones}
 
 
 def render():
-    out = [HEAD.replace('{tones}', '、'.join(f'`{k}`（{v}）' for k, v in T['tones'].items()))]
+    toc_items = ['- [所有图型通用](#所有图型通用)'] + [f'- [{name}](#{name.lower()})' for name in CHARTS]
+    toc = '## 目录\n\n' + '\n'.join(toc_items) + '\n\n'
+    head = HEAD.replace('\n## 所有图型通用\n', '\n' + toc + '## 所有图型通用\n', 1)
+    out = [head.replace('{tones}', '、'.join(f'`{k}`（{v}）' for k, v in T['tones'].items()))]
     for name, m in CHARTS.items():
         d = m.DOC
         out.append(f'## {name}\n\n{d["summary"]}\n\n| 字段 | 说明 |\n|---|---|\n')
