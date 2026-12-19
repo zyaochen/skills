@@ -8,13 +8,35 @@ import os
 from html import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_THEME = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'assets', 'theme.json')
+ASSETS_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'assets')
+DEFAULT_THEME = os.path.join(ASSETS_DIR, 'theme.json')
+THEMES_DIR = os.path.join(ASSETS_DIR, 'themes')
 
 T = {}
 
 
-def load_theme(path=None):
-    with open(path or DEFAULT_THEME, encoding='utf-8') as f:
+def list_themes():
+    """Return sorted names of built-in themes ('default' plus every *.json under assets/themes/)."""
+    names = ['default']
+    if os.path.isdir(THEMES_DIR):
+        names += sorted(os.path.splitext(f)[0] for f in os.listdir(THEMES_DIR) if f.endswith('.json'))
+    return names
+
+
+def resolve_theme(path_or_name=None):
+    """Resolve None / 'default' / a built-in preset name / a JSON file path to a theme file path."""
+    if not path_or_name or path_or_name == 'default':
+        return DEFAULT_THEME
+    if os.path.isfile(path_or_name):
+        return path_or_name
+    preset = os.path.join(THEMES_DIR, f'{path_or_name}.json')
+    if os.path.isfile(preset):
+        return preset
+    raise FileNotFoundError(f'unknown theme {path_or_name!r}; built-in: {", ".join(list_themes())}, or pass a .json path')
+
+
+def load_theme(path_or_name=None):
+    with open(resolve_theme(path_or_name), encoding='utf-8') as f:
         T.clear()
         T.update(json.load(f))
     return T
@@ -308,6 +330,7 @@ class Canvas:
         self.circle(cx, cy, r, f['bg'], f['main'], T['stroke']['emph'])
         self.text(cx, cy + 4.5, s, T['type']['small'], f['ink'], bold=True, anchor='middle')
 
-    def svg(self, height):
+    def svg(self, height, chrome=None):
+        extra = f' data-chrome="{escape(chrome)}"' if chrome else ''
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {_n(height)}" '
-                f'width="{self.w}" height="{_n(height)}">\n' + '\n'.join(self.els) + '\n</svg>\n')
+                f'width="{self.w}" height="{_n(height)}"{extra}>\n' + '\n'.join(self.els) + '\n</svg>\n')

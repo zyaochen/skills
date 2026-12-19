@@ -4,13 +4,13 @@ description: 把一个判断画成飞书画板配图：模型只写内容（JSON
 license: Apache-2.0
 compatibility: Python 3.8+（仅标准库）。本地预览和画板自检需要 Node（npx @larksuite/whiteboard-cli）；写入飞书需要 lark-cli 且已 `lark-cli auth login`。
 metadata:
-  version: "1.4.0"
+  version: "1.6.4"
   language: zh-CN
 ---
 
 # lark-figure：内容由你写，好看由脚本保证
 
-审美不靠临场发挥。这套技能把一套已经在 LLM 系列文档里反复验证过的画板风格（浅底圆角画布、左上角一句判断做主标题、飞书色板、浅底深字、正交箭头、底部来源）写成了排版引擎。你只负责**说清楚这张图要讲什么**，几何和颜色由 `scripts/figure.py` 算，所以观感不取决于是哪个模型在写 spec。
+审美不靠临场发挥。这套技能把一套固定的编辑部画板风格（浅底圆角画布、左上角一句判断做主标题、飞书色板、浅底深字、正交箭头、底部来源）写成了排版引擎。你只负责**说清楚这张图要讲什么**，几何和颜色由 `scripts/figure.py` 算，所以观感不取决于是哪个模型在写 spec。
 
 `$S` 指本技能的 `scripts/` 目录。
 
@@ -49,7 +49,7 @@ metadata:
 | 一个总量拆成几块、根因拆解、组织结构 | `tree` | 用 layers 画树 |
 | 两张子图合起来才讲得清一个判断 | `stack`（最多 3 个子图） | 一张图塞两个判断：拆成两张 |
 
-都不合适时：先看能不能拆成两张标准图；确实不行再走 `references/freeform.md` 的手写 SVG 通道（同样要过 lint）。
+需要专属视觉隐喻的门面图、解剖图或标准图型表达受限时，可直接走 `references/freeform.md` 的手写 SVG 通道（与内置图型平等使用，由 `--profile render` 守住飞书画板物理安全网，不锁死构图和色板）。
 
 ### 重画已有的图
 
@@ -99,6 +99,9 @@ python3 $S/figure.py example flow --fields         # 看这个图型每个字段
 | `density` | `normal`（默认）/ `compact`（行高 ×0.8）/ `airy`（行高 ×1.15） | compare/table 行数 ≥ 8、图接近高度上限时用 `compact`；装饰性强的场景才用 `airy` |
 | `title_align` | `left`（默认，左上）/ `center`（居中） | editorial / 演进 / 生命周期图用 `center`，日常卡片图用默认 `left` |
 | `frameless` | `false`（默认，带 frame）/ `true`（去 frame，漂浮白底） | editorial / 内容 infographic 用 `true`；嵌在文档里跟其他卡片混排时保持默认 `false` |
+| `chrome` | `full`（默认，带图内标题与来源）/ `minimal`（极简模式） | 正文判断句或外部图注已经交代标题和来源时用 `minimal`，省掉图内顶底留白 |
+
+主题切换：`figure.py --theme <name|path> build ...` 支持内置主题 `default`（飞书蓝白风，默认）、`editorial`（暖米白纸底编辑部风）、`ink`（素白高对比墨韵风），或传入自定义 `theme.json` 路径。
 
 最常见的写错（脚本能认出一部分并在 `notes` 里告诉你，但别依赖它）：
 
@@ -107,8 +110,8 @@ python3 $S/figure.py example flow --fields         # 看这个图型每个字段
 | `"color": "red"`、`"tone": "red"` | `"tone": "risk"`（写语义，不写颜色） |
 | 步骤、卡片、节点的名字字段混用 `name` / `label` / `title` | 以 `example <type> --fields` 为准，每个位置只有一个名字字段 |
 | 标题写成“XX 流程图”“XX 架构” | 写结论：“排队占了 60% 的时间” |
-| 给连线、消息加 `tone` / `color` | 连线一律中性灰；颜色只属于节点、卡片、条 |
-| 把一整句话塞进节点标题或连线标签 | 标题 ≤ 8 个字，细节放 `sub` / `lines`；连线标签 ≤ 4 个字 |
+| 给所有连线、消息都乱上色 | 普通连线保持中性灰；`graph` 仅在标出瓶颈、关键路径或主干流量时给少数边加 `tone` / `weight: "heavy"` |
+| 把一整句话塞进节点标题或连线标签 | 标题宜 ≤ 8 字，细节放 `sub` / `lines`；连线标签尽量简短（不压线、不重叠即可） |
 | `compare` 里没有一张卡是 `primary`，也没有 ✓/✗ 或 `verdict` 表明取舍 | 没有要挑的方案就不是 compare：多半该用 `table` |
 | `verdict` 写成一长串数字（“本例需求 64 warp”） | `verdict` 是 2–6 个字的判断（“推荐”“卡在这里”）；数字放 `rows` |
 | 原文没有的数字、模块，为了“好看”补上 | 不补。材料不够就少画 |
@@ -127,6 +130,8 @@ python3 $S/figure.py build k1.json -o out/
 - `W` 级提示（如 TITLE-LABEL、SIZE）不拦截，但要看图确认。
 - `notes` 每一条都要读：`… read as "…"` 是脚本替你改了写法，图没问题，下次按正确字段写；`… is not a field here and was ignored` 是**你写的内容没有画出来**，按提示改字段名后重跑；颜色太多、强调太多、图太高时按提示改 tone 或拆图。
 
+外部工具生成的 SVG（自带色板和版式）用 `python3 $S/figure.py lint x.svg --profile render` 过闸：只查会让图在画板上坏掉的规则（解析、不支持的元素、字压字、字出框出画布、线穿字、浅色字、小字），不查本技能的色板、标题、来源、边距。
+
 **不要手改生成的 SVG 来“修”问题**：改 spec 重新生成。手改的 SVG 下次重建就丢了，也绕过了排版引擎。
 
 ## 5. 放进飞书
@@ -135,48 +140,21 @@ python3 $S/figure.py build k1.json -o out/
 
 | 情况 | 做法 |
 |---|---|
-| 新文档 / 文档里新插一张图 | `python3 $S/figure.py wrap out/k1.svg` 得到 `<whiteboard type="svg">…</whiteboard>`，交给 lark-doc 技能用 `docs +create` / `docs +update` 写入；返回的 `new_blocks[].block_token` 就是画板 token |
-| 覆盖已有画板（重画、改样式） | `python3 $S/figure.py put <画板token> out/k1.svg` 先 dry-run，确认后加 `--yes`；会先把原画板备份到 `~/.cache/lark-figure/bak/`，回滚用 `figure.py restore <token> <备份> --yes` |
+| 新文档 / 文档里新插一张图 | `python3 $S/figure.py wrap out/k1.svg` 得到 `<whiteboard type="svg">…</whiteboard>`，直接通过 `lark-cli docs +create` / `docs +update --doc-format xml` 原样写入文档（不要对画板 XML 做二次格式化）；返回的 `new_blocks[].block_token` 就是画板 token |
+| 覆盖已有画板（重画、改样式） | `python3 $S/figure.py put <画板token> out/k1.svg`（手写自由图加 `--profile render`）先 dry-run，确认后加 `--yes`；会先把原画板备份到 `~/.cache/lark-figure/bak/`，回滚用 `figure.py restore <token> <备份> --yes`。**覆写后提醒用户刷新飞书页面再看**（容器高度与视口可能不会立即同步）；**用户手动调好画板后不再覆写** |
 | 复核 | `python3 $S/figure.py preview <画板token> -o out/k1.lark.png`，用 Read 看飞书真实渲染（刚写完读不到时脚本会自动重试） |
 
-交付时回报：画板 token（或文档链接）、飞书导出图路径、一句话说明这张图讲什么、report 里的 lint 结果。
+交付时回报：画板 token（或文档链接）、飞书导出图路径、一句话说明这张图讲什么、report 里的 lint 结果（若覆写了已有画板，附提醒用户刷新页面）。
 
 ## 6. 硬规矩
 
-1. 主标题是判断句，带数字更好；不写“XX 架构图 / XX 流程 / 概览”。
+1. 主标题是判断句，带数字更好；不写“XX 架构图 / XX 流程 / 概览”。图表标题和标签里不用黑话（契约、夹具、兜底、护栏、门禁、体感、证据窗）或为了塞进框里生造的压缩缩略词，写平实全称。
 2. 图里的每个数字必须出自用户给的材料或原文，和正文一致；没有的不编。
 3. 不加图题“图 3”，不在图里写段落；超过两行的解释放正文。
 4. 只用 spec 支持的字段。需要新能力时改引擎（`scripts/lfig/`）并补测试，不在单张图上打补丁。
-5. 不上深色底浅色字、不用渐变阴影滤镜、不引外部图片字体——lint 会拦。
-6. 一张图超过 1100 高、或 lint 报 DENSITY，优先拆图。`density: "compact"` 只压 compare / table 的行高，对其他图型无效；超高报错里只列出确实能把这张图压回上限内的选项。
-
-### 彩色有额度预算
-- 默认所有元素 tone="base"，再按需上色。
-- 同 category 多卡：同 tone，靠 id / icon / verdict 区分。
-- 异 category 多卡：每卡一个 family，整卡 pale wash 自动生效（不需 highlight）。
-- 主卡/推荐：1 张 `primary: true`（顶部 colorline + verdict pill 同色）。
-- 风险/瓶颈：行内 value 用 `tone: "risk"`。
-- 1 张 compare 图里最多 1 张 primary 卡。
-
-### tone 不当分类器：仅当「同 category」
-- **同 category 多卡**（三种并行实现 / 三种切法）：不让色彩干分类器——卡片 tone 一致（典型是全 base），对比靠 ①②③ `id` + ✗/✓ `icon` + `verdict` 文本。
-- **异 category 多卡**（版本演进 / 新旧方案 / 模块并列）：色彩**就是**分类器，每张卡一个 family（红/绿/橙/蓝/紫），引擎自动 pale wash 整卡。饱和度自动压在 bg2 档，视觉上仍是「轻轻彩」。
-- 不放开：同一张卡不要超过 1 个 family。同图上限是 5 个 family（`theme.json` 的 `max_families`），也就是色板的全部彩色系，所以这条上限在默认主题下不会触发；颜色用多了由 `COLOR-OVERUSE` 和 `TONE-AS-CLASSIFIER` 拦。
-
-### 每张图最多 1 个结论横幅
-- `callout`（标题下）和 `footline`（compare 卡下）只能选一个，不能两个都上。
-
-### border / frame / 背景默认全部灰
-- 卡片默认 fill = `#FFFFFF`,border = `#C9CDD4` 1.5px。
-- 卡片 tone ≠ base 时，fill 自动换成该 family 的 `bg2`（pale wash），不需手动。
-- 子模块边界用 dashed `#DEE0E3`。
-- compare 想突出「对比组」时，用 `card_style: "outlined"`（白底 + 主色描边），不要 highlight 整卡。
-
-### tone 语义解绑定
-- good ≠ 推荐；good = 已完成、已达标。
-- risk ≠ 对比中的坏方案；risk = 需要马上行动。
-- main ≠ 多主角的区分色；main = 唯一主角 或"本篇主题"。
-- contrast = 中间状态过渡、备选、对照方案。
+5. 不上深色底浅色字、不用渐变（`linearGradient`/`radialGradient`）/阴影/滤镜（`filter`/`mask`/`clipPath`）/`<marker>`、不引外部图片字体——lint 会拦。
+6. 适配飞书默认约 **820px 正文宽度**并控制高度：一张图超过 1100 高、或 lint 报 DENSITY，优先拆图；对比表/矩阵列数过多缩放到 820px 后看不清时，主动**行列转置**。`density: "compact"` 只压 compare / table 的行高，对其他图型无效。
+7. 版式保持清爽：不加多余嵌套外框、装饰性竖线和杂乱引线；仅对重点项加粗，背景项保持常规字重。配色遵循第 3 节语义色约定：`callout` 与 `footline` 二选一；`compare` 最多 1 张 `primary` 卡，对比组可用 `card_style: "outlined"`；完整视觉细则见 `references/taste.md`。
 
 ## 参考
 

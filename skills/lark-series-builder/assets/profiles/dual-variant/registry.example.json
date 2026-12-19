@@ -1,0 +1,75 @@
+{
+ "_readme": "模板。token 全是占位，换成真实值再用；字段说明见 references/registry.md。真实 registry.json 只放在数据目录，不进代码仓库。",
+ "current": {
+  "w": {
+   "0": "TOKEN_W_00",
+   "15": "TOKEN_W_15",
+   "59": "TOKEN_W_59",
+   "68": "TOKEN_W_68"
+  },
+  "p": {
+   "0": "TOKEN_P_00",
+   "15": "TOKEN_P_15",
+   "59": "TOKEN_P_59",
+   "68": "TOKEN_P_68"
+  }
+ },
+ "archived": {
+  "w": {},
+  "p": {}
+ },
+ "titles": {
+  "0": "LLM-00｜总览｜LLM 系列：地图、清单与进展",
+  "15": "LLM-15｜索引｜LLM 必读论文清单与速查卡",
+  "59": "LLM-59｜索引｜效率全景图：预算给定时，目标、架构与推理怎么选",
+  "68": "LLM-68｜系统｜每次提问耗几瓦时：边界、长度和批大小决定答案"
+ },
+ "layers": {
+  "地基": [],
+  "系统": [
+   "68"
+  ],
+  "工程": [],
+  "场景": [],
+  "索引": [
+   "15",
+   "59"
+  ]
+ },
+ "roles": {
+  "_note": "有固定职能的篇号：hub 总览，papers 论文清单，efficiency 效率全景图。脚本按职能取篇号，不写死数字",
+  "hub": "0",
+  "papers": "15",
+  "efficiency": "59"
+ },
+ "hub_anchors": {
+  "_note": "stat.py --hub 在总览正文里定位计数用的文字锚点（正则或子串）",
+  "count": "共 (\\d+) 篇",
+  "list_after": "三、推荐阅读顺",
+  "cards_from": "四、各文档章节速览",
+  "cards_to": "五、进展与下一步",
+  "layer_count": "（(\\d+) 篇）"
+ },
+ "style": {
+  "_note": "文风基线：baseline_range 是建基线用的篇号区间（工作版），exemplars 是写新稿时对照的样板篇，exceptions 是早期长文/图例文档的结构豁免 {文档键: [指标名或 structure]}，新稿不许加",
+  "baseline_range": "17-39",
+  "exemplars": [
+   "37",
+   "31"
+  ],
+  "exceptions": {}
+ },
+ "next_number": 69,
+ "renumbered": {},
+ "w_only": [],
+ "no_edit": [],
+ "pointer_only": [],
+ "known_exceptions": {},
+ "hub_blocks": {
+  "_note": "block id 会因编辑漂移，动手前一律重新 fetch 后按文字锚点定位，这里只作参考"
+ },
+ "leak_patterns": [],
+ "maintenance_doc": "TOKEN_MAINTENANCE_DOC",
+ "archive_folder": "TOKEN_ARCHIVE_FOLDER",
+ "w_folder": "TOKEN_W_FOLDER"
+}

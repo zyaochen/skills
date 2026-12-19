@@ -19,7 +19,7 @@ TONES = {'red': 'risk', 'green': 'good', 'blue': 'main', 'orange': 'contrast', '
          'grey': 'base', '红': 'risk', '绿': 'good', '蓝': 'main', '橙': 'contrast', '紫': 'extra', '灰': 'base',
          'primary': 'main', 'danger': 'risk', 'error': 'risk', 'success': 'good', 'neutral': 'base', 'muted': 'base'}
 TOP = ({'type', 'title', 'subtitle', 'source', 'callout', 'legend', 'aspect', 'density', 'footline',
-        'title_align', 'frameless', 'formula_banner'},
+        'title_align', 'frameless', 'formula_banner', 'chrome'},
        {'title': ('headline', 'heading'), 'subtitle': ('sub_title', 'subheading', 'caption', 'description'),
         'source': ('sources', 'citation', 'credit')})
 NAME = ('name', 'label', 'title')
@@ -42,7 +42,7 @@ PLACES = {
                          lines=('desc', 'description', 'details')),
              'groups': _f('label', also=('tone', 'from', 'to'))},
     'graph': {'stages': _f('name', also=('nodes',)), 'stages.nodes': _f('title', 'emph', 'sub', ('tone', 'id')),
-              'edges': _f(also=('dashed',), label=('text', 'name'), **ENDS)},
+              'edges': _f(None, 'emph', None, ('dashed', 'tone', 'weight'), label=('text', 'name'), **ENDS)},
     'sequence': {'actors': _f('name', None, 'sub', ('tone',)), 'sections': _f('label', also=('at',)),
                  'messages': _f(also=('reply',), text=('label', 'message', 'msg', 'name'), **ENDS)},
     'cycle': {'steps': _f('title', 'emph', 'sub', ('tone',))},

@@ -64,6 +64,6 @@
  },
  "neutral": ["#1F2329", "#646A73", "#8F959E", "#BBBFC4", "#C9CDD4", "#DEE0E3", "#EFF0F1", "#F2F3F5", "#F5F6F7", "#FAFBFD", "#FFFFFF"],
  "max_families": 5,
- "forbidden_svg": ["filter", "radialGradient", "pattern", "clipPath", "mask", "image", "script", "foreignObject", "style"],
+ "forbidden_svg": ["filter", "linearGradient", "radialGradient", "pattern", "clipPath", "mask", "marker", "image", "script", "foreignObject", "style"],
  "title_label_suffixes": ["架构图", "流程图", "示意图", "结构图", "对比图", "概览", "总览", "一览", "简介", "介绍", "示例"]
 }

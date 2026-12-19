@@ -2,16 +2,40 @@
 
 由 `dev/lark-figure/gen_spec_doc.py` 从各图型模块的 `DOC` 生成，不要手改。命令行等价：`figure.py example <type> --fields`。
 
+## 目录
+
+- [所有图型通用](#所有图型通用)
+- [flow](#flow)
+- [graph](#graph)
+- [sequence](#sequence)
+- [cycle](#cycle)
+- [layers](#layers)
+- [compare](#compare)
+- [bars](#bars)
+- [timeline](#timeline)
+- [matrix](#matrix)
+- [table](#table)
+- [line](#line)
+- [roofline](#roofline)
+- [milestones](#milestones)
+- [tree](#tree)
+- [stack](#stack)
+
 ## 所有图型通用
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `type` | 是 | 下面任一图型名 |
-| `title` | 是 | 一句判断，一行放得下（约 24 个汉字） |
+| `title` | 是（`chrome: "minimal"` 时可选） | 一句判断，一行放得下（约 24 个汉字） |
 | `subtitle` | 否 | 一句话说明怎么读这张图，最多两行 |
-| `source` | 建议 | 以“来源：”开头；缺省写“来源：本文整理” |
+| `source` | 建议 | 以“来源：”开头；缺省写“来源：本文整理”（`chrome: "minimal"` 时不自动补） |
 | `callout` | 否 | `{text, label?:"结论", tone?:"contrast"}`，标题下方的结论横幅 |
 | `legend` | 否 | `[{label, tone, style?: solid / dashed / line / dot}]` |
+| `aspect` | 否 | `narrow`（1000）/ `normal`（1200，默认）/ `wide`（1300） |
+| `density` | 否 | `compact`（0.8×）/ `normal`（1.0×，默认）/ `airy`（1.15×），仅影响 compare/table 行高 |
+| `chrome` | 否 | `full`（默认，带图内标题与来源）/ `minimal`（配合外部图注，省略未填的标题与来源，高度紧贴正文） |
+| `title_align` | 否 | `left`（默认）/ `center` |
+| `frameless` | 否 | `false`（默认）/ `true`（去掉外框浅底，漂浮在文档白底上） |
 
 tone 取值：`main`（blue）、`contrast`（orange）、`good`（green）、`risk`（red）、`extra`（purple）、`base`（gray）
 
@@ -37,7 +61,7 @@ Architecture / data flow that branches and merges: you place nodes in stages, ar
 | 字段 | 说明 |
 |---|---|
 | `stages` | list (2-5), left to right, of {name?:str, nodes:[{id, title, sub?:str, tone?, emph?:bool}] (1-4, top to bottom)}. Order is exactly what you write: there is no automatic reordering; nodes only slide up or down to line up with their neighbours so arrows run straight |
-| `edges` | list (1-20) of {from:id, to:id, label?:str, dashed?:bool}. To the next stage: plain arrow. Skipping a stage (max 4): routed over the top. To an earlier stage (max 3): feedback, dashed, routed under the bottom. Within a stage: only between vertical neighbours |
+| `edges` | list (1-20) of {from:id, to:id, label?:str, dashed?:bool, tone?, weight?:thin|normal|heavy, emph?:bool}. To the next stage: plain arrow. Skipping a stage (max 4): routed over the top. To an earlier stage (max 3): feedback, dashed, routed under the bottom. Within a stage: only between vertical neighbours. Leave tone/weight unset on ordinary edges; use them sparingly to highlight a bottleneck or critical path |
 | `tips` | to avoid crossings list each stage's nodes in the same top-to-bottom order as the nodes they connect to; keep labels to a few words |
 
 样例：`examples/graph.json`

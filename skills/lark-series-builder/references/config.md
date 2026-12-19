@@ -53,5 +53,7 @@
 ## 文风 `style`、画图 `board`、审计 `audit`
 
 - `style.red`：红线正则，命中即 ERROR；以 `<` 开头的正则扫原始 XML（用于标题），其余只扫散文。`style.soft` 加 `soft_per_10k_max`：密度上限。
+- `style.exemplars`：样板篇篇号列表（1 到 3 篇，如 `["03", "07"]`，选用户认可口吻的已写篇），默认空。非空时 `lint_doc.py` 把本篇和样板篇对照（`style_baseline.py`，样板篇取 `drafts/NN/doc.xml`，没有就取 `live.xml` 或分段）：语气指标（句长均值和 p90、段长、列表占比、第一人称和问号密度、标题长度）超出样板范围两倍容差报 RED 记 ERROR，超出一倍容差报 DRIFT 记 WARN；篇幅和结构指标（字数、章数、每章 h2、每章图表、文献、误区）和 `style.soft` 密度只报 DRIFT。本篇是样板篇时只和其余样板比，总览篇跳过。
+- `style.baseline_slack`：每个指标的容差 `[相对, 绝对]`，容差取 `max(相对 × 样板中位数, 绝对)`；`soft` 一项给所有 `style.soft` 密度共用。样板篇本身口吻差异大时先调样板篇，再调这里，不逐篇豁免。
 - `board`：画布、字号、色板，`svgkit` 和 `check_svg` 共用。改样式改这里，不改脚本。
 - `audit.reference_values`：本领域的参考值清单（一条一句），审计和代码自检时逐条对照。例：`"H100 SXM BF16 稠密 989 TFLOPS（稀疏 1979）"`、`"NVLink4 每卡单向 450 GB/s，双向 900"`。这一项决定事实审计的上限，写得越具体越好。

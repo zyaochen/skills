@@ -1,0 +1,5 @@
+<h1>第 2 章 · 怎么选与上线清单</h1>
+<p>优化用过的样本不能再拿来验收，上线前要有一组没见过的样本。</p>
+<callout background-color="light-orange" border-color="orange" emoji="📌"><p><b>上线前核对清单</b></p><ul><li>留出 20% 样本不参与优化。</li><li>上线前只看留出集的分数。</li></ul></callout>
+<callout background-color="light-orange" border-color="orange" emoji="🔑"><p><b>全文小结</b>：先定评测集和留出集，再谈提示词怎么改。</p></callout>
+{{REFLIST}}

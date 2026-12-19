@@ -18,10 +18,20 @@ def validate(spec):
     t = spec.get('type')
     if t not in CHARTS:
         return [f'type {t!r} unknown; one of: {", ".join(CHARTS)}  (run `figure.py types`)']
+    chrome = spec.get('chrome')
+    if chrome is not None and chrome not in ('full', 'minimal'):
+        errs.append(f'chrome {chrome!r} unknown; one of: full, minimal')
+    minimal = (chrome == 'minimal')
+    aspect = spec.get('aspect')
+    if aspect is not None and aspect not in T['canvas'].get('aspect_widths', {}):
+        known = ', '.join(sorted(T['canvas'].get('aspect_widths', {'normal': 1200})))
+        errs.append(f'aspect {aspect!r} unknown; one of: {known}')
+    canvas_w = _canvas_width(spec)
     if not spec.get('title'):
-        errs.append('title is required: one sentence stating the takeaway, e.g. "排队占了 60% 的时间"')
+        if not minimal:
+            errs.append('title is required: one sentence stating the takeaway, e.g. "排队占了 60% 的时间"')
     else:
-        inner = T['canvas']['width'] - 2 * T['canvas']['pad']
+        inner = canvas_w - 2 * T['canvas']['pad']
         if measure(spec['title'], T['title']['min'], True) > inner:
             cap = int(inner / (T['title']['min'] * T['measure']['bold_cjk']))
             errs.append(f'title too long for one line (≈{cap} CJK chars max at {T["title"]["min"]}px); shorten it, '
@@ -36,10 +46,6 @@ def validate(spec):
             errs.append(f'legend[{i}] must be {{label, tone, style?}}')
         else:
             errs += opt_tone(it, f'legend[{i}]')
-    aspect = spec.get('aspect')
-    if aspect is not None and aspect not in T['canvas'].get('aspect_widths', {}):
-        known = ', '.join(sorted(T['canvas'].get('aspect_widths', {'normal': 1200})))
-        errs.append(f'aspect {aspect!r} unknown; one of: {known}')
     density = spec.get('density')
     if density is not None and density not in ('compact', 'normal', 'airy'):
         errs.append(f'density {density!r} unknown; one of: compact, normal, airy')
@@ -67,9 +73,17 @@ def _header(cv, spec, canvas_w):
     centered = (spec.get('title_align') == 'center')
     title_x = canvas_w / 2 if centered else c['pad']
     anchor = 'middle' if centered else 'start'
+    sub = spec.get('subtitle')
+    if not spec.get('title'):
+        if not sub:
+            return c['pad']
+        lines = wrap(sub, T['subtitle']['size'], inner)[:2]
+        for i, ln in enumerate(lines):
+            cv.text(title_x, c['pad'] + T['subtitle']['size'] + i * lh(T['subtitle']['size']),
+                    ln, T['subtitle']['size'], T['sub'], anchor=anchor, role='subtitle')
+        return c['pad'] + len(lines) * lh(T['subtitle']['size']) + T['space']['gap']
     size = next(s for s in range(T['title']['size'], T['title']['min'] - 1, -1) if measure(spec['title'], s, True) <= inner)
     cv.text(title_x, T['title']['y'], spec['title'], size, T['ink'], bold=True, anchor=anchor, role='title')
-    sub = spec.get('subtitle')
     if not sub:
         return T['body_top_no_sub']
     lines = wrap(sub, T['subtitle']['size'], inner)[:2]
@@ -176,6 +190,12 @@ def _canvas_width(spec):
     return T['canvas'].get('aspect_widths', {}).get(aspect, T['canvas']['width'])
 
 
+def _bottom_pad(spec):
+    minimal = (spec.get('chrome') == 'minimal')
+    has_source = bool(spec.get('source')) or not minimal
+    return T['footer_gap'] if has_source else T['canvas']['pad']
+
+
 def _fits(spec, **change):
     """True when the same spec with `change` applied lays out under the height cap."""
     trial = dict(spec, **change)
@@ -185,7 +205,7 @@ def _fits(spec, **change):
         bottom = _body(probe, trial, _header(probe, trial, canvas_w), canvas_w)
     except LayoutError:
         return False
-    return bottom + T['footer_gap'] <= T['canvas']['max_height']
+    return bottom + _bottom_pad(trial) <= T['canvas']['max_height']
 
 
 def build(spec):
@@ -199,6 +219,9 @@ def build(spec):
         notes.append(f'{loud} items are emphasised (emph / highlight / now); keep it to {MAX_EMPHASIS} so the one '
                      'that carries the title\'s claim stands out')
     c = T['canvas']
+    minimal = (spec.get('chrome') == 'minimal')
+    has_source = bool(spec.get('source')) or not minimal
+    bottom_pad = _bottom_pad(spec)
     canvas_w = _canvas_width(spec)
     density = spec.get('density') or 'normal'
     # pass 1 measures the body; pass 2 draws it, vertically centred when the figure is shorter than min_height
@@ -208,15 +231,14 @@ def build(spec):
         bottom = _body(probe, spec, top, canvas_w)
     except LayoutError as e:
         raise SpecError([str(e)]) from e
-    height = max(c['min_height'], bottom + T['footer_gap'])
+    min_h = 180 if minimal else c['min_height']
+    height = max(min_h, bottom + bottom_pad)
     # vertical centring when shorter than min_height is the right default for the 1200px-wide
-    # canvas (asymmetric whitespace reads as wasteful); on narrow aspect the user explicitly
-    # asked for a compact top-aligned look, so skip the centring and keep the layout tight.
-    # The split is optical, not geometric: a little less room above than below keeps the body attached
-    # to the title it proves instead of floating halfway down to the source line.
+    # canvas (asymmetric whitespace reads as wasteful); on narrow aspect or minimal chrome the author
+    # explicitly asked for a compact layout, so skip the centring and keep the layout tight.
     cur_aspect = spec.get('aspect') or 'normal'
-    if bottom + T['footer_gap'] < c['min_height'] and cur_aspect != 'narrow':
-        dy = (height - T['footer_gap'] - bottom) * OPTICAL_TOP
+    if not minimal and bottom + bottom_pad < c['min_height'] and cur_aspect != 'narrow':
+        dy = (height - bottom_pad - bottom) * OPTICAL_TOP
     else:
         dy = 0
     cv = Canvas(width=canvas_w, density=density)
@@ -225,13 +247,14 @@ def build(spec):
     _header(cv, spec, canvas_w)
     _body(cv, spec, top + dy, canvas_w)
     notes += cv.notes
-    src = spec.get('source') or T['source']['default']
-    if not spec.get('source'):
-        notes.append(f'no source given; wrote "{src}". Cite the paper/table/system if the numbers came from one')
-    prefix = T['source']['prefix']
-    if not src.startswith(prefix.rstrip('：:')):
-        src = prefix + src
-    cv.text(c['pad'], height - T['source']['bottom'], src, T['source']['size'], T['sub'], role='source')
+    if has_source:
+        src = spec.get('source') or T['source']['default']
+        if not spec.get('source'):
+            notes.append(f'no source given; wrote "{src}". Cite the paper/table/system if the numbers came from one')
+        prefix = T['source']['prefix']
+        if not src.startswith(prefix.rstrip('：:')):
+            src = prefix + src
+        cv.text(c['pad'], height - T['source']['bottom'], src, T['source']['size'], T['sub'], role='source')
     fams = cv.families
     if len(fams) > T['max_families']:
         notes.append(f'uses {len(fams)} color families {sorted(fams)}; max {T["max_families"]}. '
@@ -247,4 +270,4 @@ def build(spec):
         hints.append('split into two figures (preferred for big content)')
         raise SpecError([f'figure is {round(height)}px tall (max {c["max_height"]}); content would be clipped or '
                          f'square-filled to invisibility on the board. Options:\n  - ' + '\n  - '.join(hints)])
-    return cv.svg(height), notes
+    return cv.svg(height, chrome='minimal' if minimal else None), notes
