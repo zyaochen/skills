@@ -1,111 +1,122 @@
 # skills
 
-我在用的 15 个 agent skill，给 Claude Code / Cursor / Codex 加手脚——写和改技术文档、画编辑部风与手绘风纯 SVG、出 Markdown 电子书、安全写回飞书文档与画板、跑自主工程循环、排本机故障，也顺手追问方案、答生活决策。每个目录一份 `SKILL.md`，规定 agent 什么时候触发、怎么干、怎么算干完。
+一套给 Claude Code、Cursor 与 Codex 用的个人 agent skill，目前收了 15 个，覆盖写作、制图、工程循环与本机排障。
 
-## 装
+每个目录一份 `SKILL.md`，只做一件事：说清什么时候触发、怎么推进、拿什么脚本验收。写作、配图与门禁都和发布平台解耦，可以单独拎一个来用，也可以按需拼成一条流水线。
+
+## 安装
 
 ```bash
 git clone https://github.com/zyaochen/skills.git
 ln -s "$PWD/skills/skills/editorial-figure" ~/.claude/skills/editorial-figure
 ```
 
-不要软链 `skills/` 整层，要链到 `skills/<name>` 本身；`git pull` 即生效。
+软链要指到 `skills/<name>` 本身，而不是外层的 `skills/` 目录；之后 `git pull` 即同步生效。需要哪个链哪个，不必一次全装。
 
-## 一览
+## 技能一览
 
-### 写作、配图与研究（平台无关）
+### 写作、制图与研究
 
-| skill | 干什么 |
+与发布平台无关，本地 Markdown、博客、电子书、PPT 与在线文档都能直接用。
+
+| skill | 做什么 |
 |---|---|
-| [writing-style-optimizer](skills/writing-style-optimizer/SKILL.md) | 技术写作与文风门禁：按体裁（长文/方案/复盘/分享/汇报/SOP/README）与受众分档（`exec`/`partner`/`expert`）做结构、去 AI 腔、降密与主线速读检查 |
-| [doc-source-gate](skills/doc-source-gate/SKILL.md) | 文档来源隔离与交付门禁（Markdown & DocxXML 通用）：每任务独立 `SOURCES.json` 白名单、去 AI 腔、图表数字对账与 `.docgate_waivers` 豁免 |
-| [editorial-figure](skills/editorial-figure/SKILL.md) | 编辑部风格纯 SVG 技术配图：模型只写内容 spec，脚本按 15 种图型确定性排版、配色、走线与 lint 校验（博客/电子书/README/飞书通用） |
-| [sketch-figure](skills/sketch-figure/SKILL.md) | 手绘风纯 SVG 配图：零依赖标准库，按 7 种图型生成确定性 Excalidraw 风格图与 Chrome 预览 |
-| [md-book-series](skills/md-book-series/SKILL.md) | GitHub Markdown 电子书系列流水线：建仓脚手架、章节质量门禁、计算校验与 MkDocs 站点生成 |
-| [source-distillation](skills/source-distillation/SKILL.md) | 多源材料蒸馏（长文主线与纪念碑谷档案双模式）：把多源原始材料收束为主线长文或可探索档案 |
+| [writing-style-optimizer](skills/writing-style-optimizer/SKILL.md) | 先立骨架再修字句：按体裁与目标读者调整信息密度，检查主线推进并去掉模板腔 |
+| [doc-source-gate](skills/doc-source-gate/SKILL.md) | 守住来源边界与交付底线：隔离每篇文档的引用白名单，统一跑完文风、图表数字与豁免检查 |
+| [editorial-figure](skills/editorial-figure/SKILL.md) | 编辑部风格纯 SVG 制图：模型只写内容 spec，由脚本按 15 种图型确定性排版、走线并做几何校验 |
+| [sketch-figure](skills/sketch-figure/SKILL.md) | 手绘手账风纯 SVG 配图：零第三方依赖，按 7 种图型生成深浅色通吃的 Excalidraw 风格图 |
+| [md-book-series](skills/md-book-series/SKILL.md) | Markdown 电子书系列流水线：建仓脚手架、章节质量门禁、多书模板同步与 MkDocs 站点生成 |
+| [source-distillation](skills/source-distillation/SKILL.md) | 多源材料蒸馏：精读并核验原始材料，按需要收束为论证长文或纪念碑谷式可探索档案 |
 
-### 飞书传输与系列托管（按需组合）
+### 飞书传输与系列维护
 
-| skill | 干什么 |
+只在目标平台是飞书时按需挂载，把接口协议和防误操作护栏收在一处。
+
+| skill | 做什么 |
 |---|---|
-| [lark-doc-publish](skills/lark-doc-publish/SKILL.md) | 飞书文档与画板统一安全传输层：基线快照、线上漂移检查、块级写回（禁 `overwrite`）、画板覆写备份回滚（`wb_publish.py`）与防错 hook |
-| [lark-series-builder](skills/lark-series-builder/SKILL.md) | 飞书单版本系列文档生产：整套起稿、重写、批量提质、线上漂移防线与独立事实审计 |
-| [lark-dual-series](skills/lark-dual-series/SKILL.md) | 飞书双版本系列（`w`/`p`）增量维护：泄露防线、多角色索引同步、块级 `.STOP` 推送与跨租户搬运 |
+| [lark-doc-publish](skills/lark-doc-publish/SKILL.md) | 飞书文档与画板的安全写回层：基线快照、写前漂移比对、块级更新（禁 `overwrite`）与画板备份回滚 |
+| [lark-series-builder](skills/lark-series-builder/SKILL.md) | 单版本飞书系列文档生产：统一整套主线、配图与文风，带线上漂移保护与独立事实审计 |
+| [lark-dual-series](skills/lark-dual-series/SKILL.md) | 双版本飞书系列增量维护：一份源稿同时产出内部与公开两版，守住泄露防线、多索引同步与跨租户搬运 |
 
-### 工程、工具与决策
+### 工程、排障与决策
 
-| skill | 干什么 |
+| skill | 做什么 |
 |---|---|
-| [evidence-loop](skills/evidence-loop/SKILL.md) | 自主工程循环：机械裁判按约定判定做完，每次改动要么保留要么回滚 |
-| [session-resume](skills/session-resume/SKILL.md) | 跨会话续跑：检索本地 Claude Code / Cursor 会话记录，提炼可验证的 Handoff 上下文 |
-| [mac-doctor](skills/mac-doctor/SKILL.md) | 本机 Mac 通用只读诊断：关机/强重启/panic、重启前中断的 Claude Code 会话、Wi-Fi/路由/DNS 探测、开发磁盘大户与 `cursor-hooks` |
-| [grilling](skills/grilling/SKILL.md) | 按 design tree 逐轮追问方案、决策或想法，直到没有隐含假设（含「grill me」触发） |
-| [skill-guide-writer](skills/skill-guide-writer/SKILL.md) | 给已有 skill、工具、插件写 Quick Start 和升级说明，本地证据优先 |
-| [life-decision-guide](skills/life-decision-guide/SKILL.md) | 基于《高性价比人生指南》离线快照回答生活选择，注明出处 |
+| [evidence-loop](skills/evidence-loop/SKILL.md) | 带机械裁判的自主工程循环：在独立 worktree 里逐轮验证，达标保留、不达标回滚，经人批准合入 |
+| [session-resume](skills/session-resume/SKILL.md) | 跨会话续跑：检索本地 Claude Code 与 Cursor 会话记录，核对仓库现状后生成一页交接摘要 |
+| [mac-doctor](skills/mac-doctor/SKILL.md) | 本机 Mac 只读诊断：拿系统日志定位异常重启、中断会话、基础网络、磁盘大户与 Cursor 临时文件堆积 |
+| [grilling](skills/grilling/SKILL.md) | 方案压力测试：把决定展开成一棵设计树，逐轮追问直到没有遗留的隐含假设 |
+| [skill-guide-writer](skills/skill-guide-writer/SKILL.md) | 技能与工具文档起稿：立足本地真实代码与命令行证据，写清上手路径与升级说明 |
+| [life-decision-guide](skills/life-decision-guide/SKILL.md) | 生活选择参考：基于《高性价比人生指南》离线快照查证原文，说明成本、边界与出处 |
 
-## 依赖
+## 常见组合
 
-按上手门槛从高到低：
+- **写一篇本地长文或技术博客**：`writing-style-optimizer` + `doc-source-gate` + `editorial-figure`（或 `sketch-figure`）
+- **在线改写飞书文档并配画板**：在上面这套基础上叠加 `lark-doc-publish`
+- **维护公开 Markdown 电子书**：`md-book-series` + `editorial-figure` / `sketch-figure`
 
-| skill | 需要 |
+## 环境依赖
+
+按额外依赖从高到低排列：
+
+| skill | 依赖 |
 |---|---|
-| lark-doc-publish、lark-series-builder、lark-dual-series | 登录后的 `lark-cli`（`--as user` 身份）；画板 `wb-check` 可选 Node（`npx @larksuite/whiteboard-cli`） |
-| lark-series-builder 本地预览 | macOS Quick Look |
-| evidence-loop | Python 3.8+、git 2.20+；形式化模式另需 Java 11+ |
-| md-book-series | Python 3.10+、git；本地预览静态站另需 MkDocs Material |
-| editorial-figure、sketch-figure | Python 3.10+ 标准库；本地导 PNG 预览另需 Chrome / Chromium（`editorial-figure` 亦支持 `rsvg-convert`） |
-| source-distillation | Pillow 可选；macOS 上未装则回退 `sips` |
-| mac-doctor | macOS + Python 3.8+ 标准库 |
-| writing-style-optimizer、doc-source-gate、session-resume、skill-guide-writer、life-decision-guide、grilling | Python 3.8+ 标准库即可 |
+| `lark-doc-publish`、`lark-series-builder`、`lark-dual-series` | 已登录的 `lark-cli`（`--as user`）；画板离线溢出检查可选 Node（`@larksuite/whiteboard-cli`） |
+| `lark-series-builder` 本地预览 | macOS Quick Look |
+| `evidence-loop` | Python 3.8+、git 2.20+；叠加 TLA+/TLC 形式化验证另需 Java 11+ |
+| `md-book-series` | Python 3.10+、git；本地预览站点另需 MkDocs Material |
+| `editorial-figure`、`sketch-figure` | Python 3.10+ 标准库；导出本地 PNG 预览需 Chrome / Chromium（`editorial-figure` 亦支持 `rsvg-convert`） |
+| `source-distillation` | Pillow 可选（macOS 缺省时回退 `sips`） |
+| `mac-doctor` | macOS + Python 3.8+ 标准库 |
+| 其余 skill | Python 3.8+ 标准库即可 |
 
-## 测试
+## 运行测试
 
-在仓库根目录跑：
+测试代码统一放在 `dev/<name>/`，按相对路径引用 `skills/<name>`，日常安装无需携带。在仓库根目录执行：
 
 ```bash
-python3 scripts/check_privacy.py                            # 敏感信息与本机路径扫描（已接 .githooks/pre-commit）
+python3 scripts/check_privacy.py
 python3 -B -m unittest discover -s dev/evidence-loop/tests -p 'test_*.py'
-python3 -B -m unittest discover -s dev/editorial-figure     -p 'test_*.py'
+python3 -B -m unittest discover -s dev/editorial-figure -p 'test_*.py'
 python3 dev/editorial-figure/gen_spec_doc.py --check
-python3 -B -m unittest discover -s dev/sketch-figure        -p 'test_*.py'
-python3 -B -m unittest discover -s dev/session-resume       -p 'test_*.py'
-python3 -B -m unittest discover -s dev/md-book-series       -p 'test_*.py'
+python3 -B -m unittest discover -s dev/sketch-figure -p 'test_*.py'
+python3 -B -m unittest discover -s dev/session-resume -p 'test_*.py'
+python3 -B -m unittest discover -s dev/md-book-series -p 'test_*.py'
 python3 -B -m unittest discover -s skills/md-book-series/assets/repo/tools -p 'test_*.py'
 python3 -B -m unittest discover -s skills/md-book-series/assets/repo/docs-site -p 'test_*.py'
-python3 -B -m unittest discover -s dev/source-distillation  -p 'test_*.py'
+python3 -B -m unittest discover -s dev/source-distillation -p 'test_*.py'
 python3 -B -m unittest discover -s dev/writing-style-optimizer -p 'test_*.py'
-python3 -B -m unittest discover -s dev/doc-source-gate      -p 'test_*.py'
-python3 -B -m unittest discover -s dev/lark-doc-publish     -p 'test_*.py'
+python3 -B -m unittest discover -s dev/doc-source-gate -p 'test_*.py'
+python3 -B -m unittest discover -s dev/lark-doc-publish -p 'test_*.py'
 python3 -B -m unittest discover -s dev/lark-series-builder/tests -p 'test_*.py'
-bash skills/lark-series-builder/scripts/selftest.sh         # 期望输出 SELFTEST OK
+bash skills/lark-series-builder/scripts/selftest.sh
 python3 -B -m unittest discover -s dev/lark-dual-series/tests -p 'test_*.py'
-python3 skills/lark-dual-series/scripts/lint_hardcode.py    # 期望输出 hardcode 0
-python3 -B -m unittest discover -s dev/mac-doctor           -p 'test_*.py'
-python3 -B -m unittest discover -s dev/life-decision-guide  -p 'test_*.py'
+python3 skills/lark-dual-series/scripts/lint_hardcode.py
+python3 -B -m unittest discover -s dev/mac-doctor -p 'test_*.py'
+python3 -B -m unittest discover -s dev/life-decision-guide -p 'test_*.py'
 ```
 
-测试放在 `dev/<name>/`，靠相对路径反向引用 `skills/<name>`。装的时候不用带。
+## 边界与约定
 
-## 限制
-
-- 所有写飞书的动作都在你确认后才真写：`lark-doc-publish` 的 `doc_patch.py`、`doc_rebuild.py`、`wb_publish.py put` 默认 dry-run，加 `--yes` 才落笔。
-- `evidence-loop` 在独立 worktree 跑长任务，回主分支前等你批准。
-- `dev/editorial-figure/eval/results/` 是 2026 年评测的原始输出，说明当时表现，不是效果承诺。
-- `grilling` 期间模型只问不答；`evidence-loop` 的裁判只校验约定达成，不评价代码好坏。
+- **所有线上写操作默认只预览**：`lark-doc-publish` 的 `doc_patch.py`、`doc_rebuild.py` 与 `wb_publish.py put` 均默认 dry-run，显式传入 `--yes` 才真正落盘。
+- **长程改动隔离执行**：`evidence-loop` 在独立 worktree 内迭代，所有结果经人批准后才合回主分支。
+- **只读诊断不越权**：`mac-doctor` 只收集日志证据并打印建议命令，不自动删除文件或重启服务。
+- **评测数据仅供参考**：`dev/editorial-figure/eval/results/` 记录的是 2026 年的原始评测输出，反映当时表现，不作为效果承诺。
+- **角色职责不越界**：`grilling` 追问期间只提问不代答；`evidence-loop` 的裁判只校对约定是否满足，不替人评判代码品位。
 
 ## 排障
 
-| 现象 | 怎么办 |
+| 现象 | 处理方式 |
 |---|---|
-| 装了不触发 | 软链要指到 `skills/<name>` 目录本身而不是父目录，再开一个新会话 |
-| 测试找不到 skill | 必须在仓库根目录跑，`dev/<name>` 靠相对路径引用 `skills/<name>` |
-| 写飞书报权限错 | `lark-cli auth status`，确认 user 已登录且有文档和画板的写权限 |
+| 安装后不触发 | 确认软链指向 `skills/<name>` 目录本身而非父目录，然后重开一个会话 |
+| 单测找不到 skill | 需在仓库根目录执行，测试脚本靠相对路径定位 `skills/<name>` |
+| 写飞书报权限错误 | 先跑 `lark-cli auth status`，确认以 user 身份登录且具备文档与画板写权限 |
 
 ## 许可
 
-自写部分 MIT，见 [LICENSE](LICENSE)。
+自写部分采用 MIT 许可，详见 [LICENSE](LICENSE)。
 
-两个改编自上游的 skill 沿用上游许可：
+两个改编自上游的 skill 沿用原仓库许可：
 
-- `life-decision-guide` — [eternity4719/HowToLiveBetter](https://github.com/eternity4719/HowToLiveBetter) @ `24e3d67` · Unlicense
-- `grilling` — [mattpocock/skills](https://github.com/mattpocock/skills) 早期快照 · MIT
+- `life-decision-guide` — [eternity4719/HowToLiveBetter](https://github.com/eternity4719/HowToLiveBetter) @ `24e3d67`（Unlicense）
+- `grilling` — [mattpocock/skills](https://github.com/mattpocock/skills) 早期快照（MIT）
