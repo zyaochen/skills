@@ -29,7 +29,7 @@ from _series import load  # noqa: E402
 
 BOARD = load(required=False)['board']
 LFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
-                        'lark-figure', 'scripts')
+                        'editorial-figure', 'scripts')
 FAM = BOARD['families']
 INK, SUB, LINE, BG = BOARD['ink'], BOARD['sub'], BOARD['line'], BOARD['bg']
 ARROW, TRACK, CARD = BOARD['arrow'], BOARD['track'], BOARD['card']

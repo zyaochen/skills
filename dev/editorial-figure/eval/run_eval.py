@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-model check for lark-figure: each model turns the same prose briefs into specs; the engine scores them.
+"""Cross-model check for editorial-figure: each model turns the same prose briefs into specs; the engine scores them.
 
   run_eval.py prompt CASE_ID                 # the exact prompt a model gets for one case
   run_eval.py score DIR [--label NAME]       # score DIR/<case_id>.json files, however they were produced
@@ -23,20 +23,20 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-SKILL = os.path.join(ROOT, 'skills', 'lark-figure')
+SKILL = os.path.join(ROOT, 'skills', 'editorial-figure')
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
 
 KEY_VAR = os.environ.get('LFIG_EVAL_KEY_VAR', 'OPENAI_API_KEY')
 PROVIDER = os.environ.get('LFIG_EVAL_PROVIDER', '')
 CLAUDE_TOOLS = 'Read Write Edit Glob Grep Bash(python3:*) Bash(ls:*) Bash(cat:*)'
-PROMPT = """You have one skill available, in the directory ./lark-figure .
-Read ./lark-figure/SKILL.md first and follow it.
+PROMPT = """You have one skill available, in the directory ./editorial-figure .
+Read ./editorial-figure/SKILL.md first and follow it.
 Use only what is in that directory; do not use the network and do not write to Lark.
 
 {brief}
 
 Deliver exactly one file: the figure spec as JSON at ./out/{case}.json . Check it with
-`python3 lark-figure/scripts/figure.py build out/{case}.json -o out --no-render` and fix the spec until it passes.
+`python3 editorial-figure/scripts/figure.py build out/{case}.json -o out --no-render` and fix the spec until it passes.
 """
 
 
@@ -116,7 +116,7 @@ def run_model(runner, model, out_dir, timeout, only=None):
     os.makedirs(dst, exist_ok=True)
     for case in [c for c in cases() if not only or c['id'] in only]:
         with tempfile.TemporaryDirectory(prefix='lfig_eval_') as work:
-            shutil.copytree(SKILL, os.path.join(work, 'lark-figure'))
+            shutil.copytree(SKILL, os.path.join(work, 'editorial-figure'))
             os.makedirs(os.path.join(work, 'out'))
             cmd = agent_cmd(runner, model, work, prompt_for(case))
             try:

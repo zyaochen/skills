@@ -18,7 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-FIGURE_SKILL = Path.home() / ".claude" / "skills" / "lark-figure"
+FIGURE_SKILL = Path.home() / ".claude" / "skills" / "editorial-figure"
 TOOLS = [
     "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch",
     "Bash(python3:*)", "Bash(curl:*)", "Bash(cd:*)", "Bash(ls:*)", "Bash(grep:*)",

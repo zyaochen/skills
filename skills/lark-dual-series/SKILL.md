@@ -4,7 +4,7 @@ description: "飞书双版本系列文档（w 工作内网版 / p 公开对外�
 metadata:
   version: "1.0.0"
   requires_bins: "python3"
-  requires_skills: "lark-figure"
+  requires_skills: "editorial-figure"
 ---
 
 # 飞书双版本系列增量维护（lark-dual-series）

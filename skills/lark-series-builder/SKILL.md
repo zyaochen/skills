@@ -4,7 +4,7 @@ description: "单版本飞书系列文档（总览 00 + N 篇正文）整套起�
 metadata:
   version: "2.1.0"
   requires_bins: "python3"
-  requires_skills: "lark-figure"
+  requires_skills: "editorial-figure, lark-doc-publish"
 ---
 
 # 飞书单版本系列文档生产（lark-series-builder）
@@ -15,7 +15,7 @@ metadata:
 
 - 摸底与立规范：读 `references/workflow.md` + `references/config.md`（需要主线模板再读 `references/mainline_template.md`）
 - 写稿阶段：读 `references/write_brief.md` + `references/style_pairs.md`
-- 配图阶段：优先用 `lark-figure`；仅老系列兼容 `svgkit.py` 时读 `references/chart_brief.md`
+- 配图阶段：优先用 `editorial-figure`；仅老系列兼容 `svgkit.py` 时读 `references/chart_brief.md`
 - 并行回退或打分时才读 `references/lessons.md` / `references/rubric.md`
 
 ```bash

@@ -1,6 +1,6 @@
 # spec 字段参考
 
-由 `dev/lark-figure/gen_spec_doc.py` 从各图型模块的 `DOC` 生成，不要手改。命令行等价：`figure.py example <type> --fields`。
+由 `dev/editorial-figure/gen_spec_doc.py` 从各图型模块的 `DOC` 生成，不要手改。命令行等价：`figure.py example <type> --fields`。
 
 ## 目录
 

@@ -1,4 +1,4 @@
-# lark-figure 跨模型评测
+# editorial-figure 跨模型评测
 
 目的：检验「模型只写内容，观感由脚本决定」在不同模型上是否成立。6 段运维场景的文字（`cases.json`），每个模型只拿到技能目录和同一份提示词，产出 spec；由引擎机械打分，再由人看渲染图。
 
@@ -26,18 +26,18 @@
 
 ```bash
 # 使用 codex runner（凭据由环境变量提供；脚本不读取、不打印、不落盘它的值）
-python3 dev/lark-figure/eval/run_eval.py run -m gpt-5.4 -m kimi-k3 -o /tmp/lfig_eval
+python3 dev/editorial-figure/eval/run_eval.py run -m gpt-5.4 -m kimi-k3 -o /tmp/lfig_eval
 # 每个模型的 spec 和每个用例的运行日志（<case>.log）在 /tmp/lfig_eval/<model>/，汇总在 /tmp/lfig_eval/results.json
 
 # 换成 Claude Code 驱动；--case 只跑指定用例，打分仍覆盖全部 6 个
-python3 dev/lark-figure/eval/run_eval.py run --runner claude -m claude-sonnet-4-6 --case branching -o /tmp/lfig_eval
+python3 dev/editorial-figure/eval/run_eval.py run --runner claude -m claude-sonnet-4-6 --case branching -o /tmp/lfig_eval
 
 # 逐张出图，人工看
-for f in /tmp/lfig_eval/<model>/*.json; do python3 skills/lark-figure/scripts/figure.py build "$f" -o /tmp/lfig_eval/<model>/png; done
+for f in /tmp/lfig_eval/<model>/*.json; do python3 skills/editorial-figure/scripts/figure.py build "$f" -o /tmp/lfig_eval/<model>/png; done
 
 # 其他方式得到的 spec（别的 CLI、手工粘贴）也可以直接打分
-python3 dev/lark-figure/eval/run_eval.py score <目录> --label <名字>
-python3 dev/lark-figure/eval/run_eval.py prompt branching      # 给模型的原始提示词
+python3 dev/editorial-figure/eval/run_eval.py score <目录> --label <名字>
+python3 dev/editorial-figure/eval/run_eval.py prompt branching      # 给模型的原始提示词
 ```
 
 运行日志是模型的标准输出和标准错误，提交进仓库前先看一遍里面有没有不该留的内容。给模型的提示词要求只用 `--no-render` 自检，所以画板自检（`wb_check`）的问题模型自己看不到，要靠上面「逐张出图」那一步发现。

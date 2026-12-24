@@ -2,7 +2,7 @@
 """Build the article figures from their specs.
 
 Every figure is a spec, figures/<article>/NN.json, rendered to book/assets/<article>/fig-NN.svg
-by the lark-figure layout engine. The spec holds only content (a one-sentence title, nodes,
+by the editorial-figure layout engine. The spec holds only content (a one-sentence title, nodes,
 edges, tones); geometry and colors come from the engine, so all figures share one style.
 
   python3 tools/build_figures.py                 # every chapter
@@ -12,7 +12,7 @@ edges, tones); geometry and colors come from the engine, so all figures share on
                                                  # committed SVG differs from its spec
 
 The engine is not part of this repository: set LARK_FIGURE to its figure.py (default
-~/.claude/skills/lark-figure/scripts/figure.py). The committed SVGs need nothing to view.
+~/.claude/skills/editorial-figure/scripts/figure.py). The committed SVGs need nothing to view.
 Exit code 1 if a spec fails the engine's checks or an SVG is stale; 2 if the engine is missing.
 """
 
@@ -28,7 +28,8 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FIG = os.path.join(ROOT, "figures")
 ASSETS = os.path.join(ROOT, "book", "assets")
 ENGINE = os.environ.get(
-    "LARK_FIGURE", os.path.expanduser("~/.claude/skills/lark-figure/scripts/figure.py")
+    "EDITORIAL_FIGURE",
+    os.environ.get("LARK_FIGURE", os.path.expanduser("~/.claude/skills/editorial-figure/scripts/figure.py")),
 )
 
 # The engine leaves the font to the viewer (a whiteboard app). A browser showing the SVG
@@ -89,7 +90,7 @@ def main(argv):
     prefixes = [a for a in argv if not a.startswith("--")]
     if not os.path.isfile(ENGINE):
         print(
-            f"lark-figure engine not found at {ENGINE}; set LARK_FIGURE",
+            f"editorial-figure engine not found at {ENGINE}; set LARK_FIGURE",
             file=sys.stderr,
         )
         return 2

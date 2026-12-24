@@ -43,7 +43,7 @@ def check(cmd):
     if OVERWRITE.search(cmd):
         return (
             "docs +update --command overwrite drops images, whiteboards and comments. Use "
-            "feishu-doc-rewrite doc_patch.py (block-level) or doc_rebuild.py (append + move resources + delete old range)."
+            "lark-doc-publish doc_patch.py (block-level) or doc_rebuild.py (append + move resources + delete old range)."
         )
     for line in cmd.splitlines():
         if DOC_READ.search(line) and TMP_SINK.search(line):
@@ -69,7 +69,7 @@ def main():
         return 0
     msg = check((payload.get("tool_input") or {}).get("command") or "")
     if msg:
-        print(f"blocked by feishu-doc-rewrite guard_lark.py: {msg}", file=sys.stderr)
+        print(f"blocked by lark-doc-publish guard_lark.py: {msg}", file=sys.stderr)
         return 2
     return 0
 

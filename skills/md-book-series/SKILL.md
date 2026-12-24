@@ -1,12 +1,12 @@
 ---
 name: md-book-series
-description: "公开中文 Markdown 电子书系列流水线（GitHub 仓库 + MkDocs 在线版 + lark-figure SVG）：脚手架、主线篇目、试点篇、写手/审计员派发、审计回填、门禁、索引卷上线及跨书共用工具模板同步。USE WHEN: 新开/续写 Markdown 电子书、派写手或审计、回填 findings、同步多本书的 check_book/hooks/CI。DO NOT USE WHEN: 飞书在线/双版本系列文档、单篇飞书改写或仅单独画图。"
+description: "公开中文 Markdown 电子书系列流水线（GitHub 仓库 + MkDocs 在线版 + editorial-figure SVG）：脚手架、主线篇目、试点篇、写手/审计员派发、审计回填、门禁、索引卷上线及跨书共用工具模板同步。USE WHEN: 新开/续写 Markdown 电子书、派写手或审计、回填 findings、同步多本书的 check_book/hooks/CI。DO NOT USE WHEN: 飞书在线/双版本系列文档、单篇飞书改写或仅单独画图。"
 allowed-tools: Bash, Read, Write, Edit, Grep, Glob, Agent, WebFetch, WebSearch
 metadata:
   version: "0.1.3"
   display_name: "Markdown 电子书流水线"
   requires_bins: "python3, git, claude"
-  requires_skills: "lark-figure"
+  requires_skills: "editorial-figure"
 ---
 
 # md-book-series

@@ -1,14 +1,14 @@
-"""Regenerate skills/lark-figure/references/spec.md and examples/*.json from each chart module's DOC.
+"""Regenerate skills/editorial-figure/references/spec.md and examples/*.json from each chart module's DOC.
 
-    python3 dev/lark-figure/gen_spec_doc.py          # write
-    python3 dev/lark-figure/gen_spec_doc.py --check  # exit 1 if anything is stale (used by tests)
+    python3 dev/editorial-figure/gen_spec_doc.py          # write
+    python3 dev/editorial-figure/gen_spec_doc.py --check  # exit 1 if anything is stale (used by tests)
 """
 import json
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SKILL = os.path.join(ROOT, 'skills', 'lark-figure')
+SKILL = os.path.join(ROOT, 'skills', 'editorial-figure')
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
 
 from lfig.canvas import T
@@ -16,7 +16,7 @@ from lfig.charts import CHARTS
 
 HEAD = """# spec 字段参考
 
-由 `dev/lark-figure/gen_spec_doc.py` 从各图型模块的 `DOC` 生成，不要手改。命令行等价：`figure.py example <type> --fields`。
+由 `dev/editorial-figure/gen_spec_doc.py` 从各图型模块的 `DOC` 生成，不要手改。命令行等价：`figure.py example <type> --fields`。
 
 ## 所有图型通用
 

@@ -1,10 +1,10 @@
-# lark-figure 配图速查卡（子 Agent 写 figures/NN-slug/KK.json 必读）
+# editorial-figure 配图速查卡（子 Agent 写 figures/NN-slug/KK.json 必读）
 
 运行命令检查和生成配图：
 ```bash
 cd <REPO>
-python3 ~/.claude/skills/lark-figure/scripts/figure.py types
-python3 ~/.claude/skills/lark-figure/scripts/figure.py example <type> --fields
+python3 ~/.claude/skills/editorial-figure/scripts/figure.py types
+python3 ~/.claude/skills/editorial-figure/scripts/figure.py example <type> --fields
 python3 tools/build_figures.py <NN-slug>
 ```
 

@@ -26,7 +26,7 @@
 - 引用核对表：`<SPEC>/refs/NN.tsv`，每行四列，制表符分隔：`编号  URL  HTTP状态码  原文证据句`。证据句是你在来源页面上读到、支撑正文那句话的原文摘录（英文照抄，30–200 字符）。
 
 配图做法（前一轮试点在这里卡住过）：
-- 每种图型先跑 `python3 ~/.claude/skills/lark-figure/scripts/figure.py example <type>`，拿到完整样例 JSON，在样例上改，不要凭印象写字段。
+- 每种图型先跑 `python3 ~/.claude/skills/editorial-figure/scripts/figure.py example <type>`，拿到完整样例 JSON，在样例上改，不要凭印象写字段。
 - `table` 的 `rows` 是「列表的列表」，例如 `[["重试", "3 次", "4×"], ...]`，每行格数等于 `columns` 数。行不是 `{"cells": ...}` 对象。
 - 每写完一个 JSON 就构建一次：`python3 tools/build_figures.py NN-slug`。
   - 报 `CROSS`、`SPILL`：缩短文字或换图型；

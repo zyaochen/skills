@@ -1,6 +1,6 @@
-"""Offline tests for skills/lark-figure. Stdlib only; no network, no whiteboard-cli.
+"""Offline tests for skills/editorial-figure. Stdlib only; no network, no whiteboard-cli.
 
-    python3 -m unittest discover -s dev/lark-figure -v
+    python3 -m unittest discover -s dev/editorial-figure -v
 """
 import copy
 import json
@@ -13,10 +13,9 @@ import xml.etree.ElementTree as ET
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SKILL = os.path.join(ROOT, 'skills', 'lark-figure')
+SKILL = os.path.join(ROOT, 'skills', 'editorial-figure')
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
 
-from lfig import lark
 from lfig.canvas import NO_BREAK_BEFORE, T, _tokens, measure, pairs, wrap
 from lfig.charts import CHARTS
 from lfig.compose import SpecError, build, validate
@@ -976,27 +975,6 @@ class Normalize(unittest.TestCase):
         self.assertTrue(any('4 items are emphasised' in n for n in build(spec)[1]))
 
 
-class Lark(unittest.TestCase):
-    def test_token_must_be_plain(self):
-        for bad in ('abc\n', 'a/b', '..', '../x', 'a b', '', None, 123):
-            with self.subTest(bad=bad), self.assertRaises(lark.ToolError):
-                lark.check_token(bad)
-        self.assertEqual(lark.check_token('ok_Tok-1'), 'ok_Tok-1')
-
-    def test_bad_token_never_reaches_a_command_or_the_filesystem(self):
-        with tempfile.TemporaryDirectory() as d:
-            svg = os.path.join(d, 'x.svg')
-            with open(svg, 'w', encoding='utf-8') as f:
-                f.write(frame(''))
-            calls = (lambda: lark.put('../x', svg, dry=True), lambda: lark.backup('../x'),
-                     lambda: lark.restore('../x', svg), lambda: lark.preview('../x', os.path.join(d, 'o.png')))
-            for call in calls:
-                with mock.patch.object(lark, '_run', side_effect=AssertionError('must not run')), \
-                        mock.patch.object(lark.shutil, 'copy', side_effect=AssertionError('must not copy')), \
-                        self.assertRaises(lark.ToolError):
-                    call()
-
-
 class Eval(unittest.TestCase):
     script = os.path.join(HERE, 'eval', 'run_eval.py')
 
@@ -1076,19 +1054,11 @@ class Cli(unittest.TestCase):
                 json.dump({'type': 'flow'}, f)
             self.assertEqual(self.run_cli('build', bad, '-o', d, '--no-render').returncode, 1)
 
-    def test_wrap_and_types(self):
+    def test_types_and_theme_and_lint_render_profile(self):
         types_out = self.run_cli('types').stdout
         self.assertIn('flow', types_out)
         self.assertIn('editorial', types_out)
         self.assertIn('ink', types_out)
-        with tempfile.TemporaryDirectory() as d:
-            p = os.path.join(d, 'x.svg')
-            with open(p, 'w', encoding='utf-8') as f:
-                f.write(frame(''))
-            out = self.run_cli('wrap', p).stdout
-            self.assertTrue(out.startswith('<whiteboard type="svg"><svg'))
-
-    def test_cli_theme_and_put_render_profile(self):
         with tempfile.TemporaryDirectory() as d:
             spec_path = os.path.join(d, 'e.json')
             with open(spec_path, 'w', encoding='utf-8') as f:
@@ -1101,25 +1071,14 @@ class Cli(unittest.TestCase):
             self.assertEqual(bad_theme.returncode, 1)
 
             # Freeform SVG with custom palette and no house title/source:
-            # fails full profile on put, passes dry-run put under --profile render
+            # fails full profile on lint, passes under --profile render
             free = os.path.join(d, 'free.svg')
             with open(free, 'w', encoding='utf-8') as f:
-                f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500">'
-                        '<rect x="20" y="20" width="220" height="80" rx="12" fill="#FFF8E7" stroke="#E0A96D"/>'
-                        '<text x="40" y="66" font-size="18" fill="#2B2118">自由构图概念图</text></svg>')
-            r_full = self.run_cli('put', 'boardTok123', free)
-            self.assertEqual(r_full.returncode, 1)
-            r_render = self.run_cli('put', 'boardTok123', free, '--profile', 'render')
-            self.assertEqual(r_render.returncode, 0, r_render.stdout + r_render.stderr)
-            self.assertTrue(json.loads(r_render.stdout)['dry_run'])
-
-            # Board-breaking defect (FORBID) is still blocked under --profile render
-            broken = os.path.join(d, 'broken.svg')
-            with open(broken, 'w', encoding='utf-8') as f:
-                f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500">'
-                        '<defs><filter id="f"/></defs>'
-                        '<text x="40" y="66" font-size="18" fill="#2B2118">坏图</text></svg>')
-            self.assertEqual(self.run_cli('put', 'boardTok123', broken, '--profile', 'render').returncode, 1)
+                f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400">'
+                        '<rect width="800" height="400" fill="#1E1B4B"/>'
+                        '<text x="40" y="60" font-size="20" fill="#FDE68A">自由图标题</text></svg>')
+            self.assertEqual(self.run_cli('lint', free).returncode, 1)
+            self.assertEqual(self.run_cli('lint', free, '--profile', 'render').returncode, 0)
 
 
 if __name__ == '__main__':

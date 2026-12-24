@@ -260,7 +260,7 @@ def render_lint(svg_text):
     """lark-figure 的 render lint，返回 [(级别, 码, 说明)]；找不到 lark-figure 时返回 None。"""
     d = CFG['paths'].get('lark_figure_scripts') or os.path.join(
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
-        'lark-figure', 'scripts')
+        'editorial-figure', 'scripts')
     if not os.path.isdir(os.path.join(d, 'lfig')):
         return None
     if d not in sys.path:
