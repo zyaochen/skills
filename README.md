@@ -1,6 +1,6 @@
 # skills
 
-我在用的 14 个通用 agent skill（不含任何公司内网或隐私依赖）。用来给 Claude Code / Cursor / Codex 加能力——写作与文风门禁、单篇与系列飞书文档改写、画飞书画板与手绘纯 SVG、多源材料蒸馏、Markdown 电子书流水线、跑自主工程循环、跨会话续跑、本机 Mac 排障、追问方案、答生活决策。每个目录一份 `SKILL.md`，规定 agent 什么时候触发、怎么干、怎么算干完。
+我在用的 14 个 agent skill，给 Claude Code / Cursor / Codex 加手脚——写和改技术文档、画飞书画板与手绘 SVG、出 Markdown 电子书、跑自主工程循环、排本机故障，也顺手追问方案、答生活决策。每个目录一份 `SKILL.md`，规定 agent 什么时候触发、怎么干、怎么算干完。
 
 ## 装
 
@@ -36,20 +36,21 @@ ln -s "$PWD/skills/skills/lark-figure" ~/.claude/skills/lark-figure
 
 | skill | 需要 |
 |---|---|
-| lark-figure、feishu-doc-rewrite、lark-series-builder、source-distillation | 登录后的 `lark-cli`（`--as user` 身份）；`lark-figure` 本地预览另要 Node（`npx @larksuite/whiteboard-cli`）；`feishu-doc-rewrite` 的 `doc_gate.py` 依赖 `writing-style-optimizer` |
+| lark-figure、feishu-doc-rewrite、lark-series-builder、lark-dual-series、source-distillation | 登录后的 `lark-cli`（`--as user` 身份）；`lark-figure` 本地预览另要 Node（`npx @larksuite/whiteboard-cli`）；`feishu-doc-rewrite` 的 `doc_gate.py` 依赖 `writing-style-optimizer` |
 | lark-series-builder 本地预览 | macOS Quick Look |
 | evidence-loop | Python 3.8+、git 2.20+；形式化模式另需 Java 11+ |
 | md-book-series | Python 3.10+、git；本地预览静态站另需 MkDocs Material |
 | source-distillation | Pillow 可选；macOS 上未装则回退 `sips` |
 | sketch-figure | Python 3.10+ 标准库；`--preview` 导 PNG 另需 Chrome / Chromium |
+| mac-doctor | macOS + Python 3.8+ 标准库 |
 | writing-style-optimizer、session-resume、skill-guide-writer、life-decision-guide、grilling | Python 3.8+ 标准库即可 |
 
-## 测试与隐私门禁
+## 测试
 
 在仓库根目录跑：
 
 ```bash
-python3 scripts/check_privacy.py                            # 隐私/内网残留扫描（已接 .githooks/pre-commit）
+python3 scripts/check_privacy.py                            # 敏感信息与本机路径扫描（已接 .githooks/pre-commit）
 python3 -B -m unittest discover -s dev/evidence-loop/tests -p 'test_*.py'
 python3 -B -m unittest discover -s dev/lark-figure          -p 'test_*.py'
 python3 dev/lark-figure/gen_spec_doc.py --check
