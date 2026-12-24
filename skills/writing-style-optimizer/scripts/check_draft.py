@@ -753,6 +753,8 @@ def parse_args(argv=None):
                     help="print thesis + each chapter's back-to-thesis line")
     ap.add_argument("--fail-on", choices=("high", "med", "low"),
                     help="exit 1 if any finding at or above this severity")
+    ap.add_argument("--min-severity", choices=("low", "med", "high"), default="low",
+                    help="display only findings at or above this severity (suppressed counts summarized)")
     ap.add_argument("--strict", action="store_true", help="same as --fail-on high")
     return ap.parse_args(argv)
 
@@ -785,8 +787,13 @@ def main(argv=None):
     if not findings:
         print("No structural red flags detected. Proceed to qualitative critique.")
         return 0
-    for sev, msg in sorted(findings, key=lambda x: RANK[x[0]]):
+    min_rank = RANK[args.min_severity.upper()]
+    shown = [(sev, msg) for sev, msg in sorted(findings, key=lambda x: RANK[x[0]]) if RANK[sev] <= min_rank]
+    hidden = len(findings) - len(shown)
+    for sev, msg in shown:
         print(f"[{sev}] {msg}")
+    if hidden:
+        print(f"(+{hidden} lower-severity findings hidden by --min-severity {args.min_severity})")
     print("\n(Hints only — judge meaning yourself.)")
     fail_on = (args.fail_on or ("high" if args.strict else "")).upper()
     return 1 if fail_on and any(RANK[s] <= RANK[fail_on] for s, _ in findings) else 0

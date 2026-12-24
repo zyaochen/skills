@@ -26,6 +26,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="离线、只读地检查 valley_manifest.json；不访问网络、不写文件。")
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--phase", choices=config.PHASES, default="draft")
+    parser.add_argument("--compact", action="store_true", help="输出单行紧凑 JSON，节省上下文 token")
     args = parser.parse_args(argv)
     try:
         data = json.loads(args.manifest.read_text(encoding="utf-8"))
@@ -37,5 +38,8 @@ def main(argv=None):
         schema = data.get("schema_version") if isinstance(data, dict) else None
         result = build_result(args.phase, errors, schema=schema)
         code = config.EXIT_FAILED if errors else config.EXIT_PASSED
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.compact:
+        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+    else:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     return code

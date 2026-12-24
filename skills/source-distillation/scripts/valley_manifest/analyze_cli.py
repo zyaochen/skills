@@ -154,6 +154,7 @@ def palette_card(swatch=80):
 
 def build_parser():
     parser = argparse.ArgumentParser(description="山谷插画的确定性度量：色板覆盖、主角比例、接触表。不做审美判断。")
+    parser.add_argument("--compact", action="store_true", help="输出单行紧凑 JSON，节省上下文 token")
     sub = parser.add_subparsers(dest="command", required=True)
     metrics = sub.add_parser("metrics", help="逐图度量色板覆盖与主角比例")
     metrics.add_argument("images", nargs="+")
@@ -208,5 +209,8 @@ def main(argv=None):
         passed, error, stage, fallback = False, str(exc), "input", "修正输入后重跑。"
     result = {"ok": passed, "command": args.command, "results": [], "summary": {}, "actionableHints": [],
               **body, "error": error, "stage": stage, "fallback": fallback}
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if getattr(args, "compact", False):
+        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+    else:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     return code

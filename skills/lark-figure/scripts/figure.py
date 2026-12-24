@@ -109,7 +109,16 @@ def cmd_lint(a):
 def cmd_wrap(a):
     with open(a.svg, encoding='utf-8') as f:
         svg = f.read().strip()
-    print('<whiteboard type="svg">' + svg + '</whiteboard>')
+    wrapped = '<whiteboard type="svg">' + svg + '</whiteboard>'
+    if a.out:
+        out_path = os.path.abspath(a.out)
+        os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
+        with open(out_path, 'w', encoding='utf-8') as f:
+            f.write(wrapped + '\n')
+        _print({'ok': True, 'out': out_path, 'bytes': len(wrapped.encode('utf-8'))})
+        return 0
+    print(wrapped)
+    return 0
 
 
 def cmd_put(a):
@@ -158,6 +167,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_lint)
     s = sub.add_parser('wrap')
     s.add_argument('svg')
+    s.add_argument('-o', '--out', help='write wrapped XML to file instead of dumping raw SVG to stdout')
     s.set_defaults(fn=cmd_wrap)
     s = sub.add_parser('put')
     s.add_argument('token')

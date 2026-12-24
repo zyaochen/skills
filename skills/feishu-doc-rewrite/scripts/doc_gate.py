@@ -225,6 +225,7 @@ def main(argv=None):
     )
     ap.add_argument("--figures", help="spec/svg dir relative to task_dir, e.g. fig/")
     ap.add_argument("--baseline", help="pre-edit snapshot XML for link/figure loss checks")
+    ap.add_argument("--quiet-low", action="store_true", help="summarize LOW advisories as a count line instead of printing each")
     a = ap.parse_args(argv)
     if a.figures and not (Path(a.task_dir) / a.figures).is_dir():
         # A wrong path used to print an empty skim and still say PASS.
@@ -246,13 +247,19 @@ def main(argv=None):
     print("\n".join(ln for ln in skim if ln.strip() and not ln.startswith("(Hints")))
     print("-" * 60)
     blocking = 0
+    low_skipped = 0
     for sev, msg in findings:
         reason = next((r for pat, r in waivers if pat.search(msg)), None)
         if reason:
             print(f"[WAIVED {sev}] {msg}\n    reason: {reason}")
             continue
+        if a.quiet_low and sev == "LOW":
+            low_skipped += 1
+            continue
         print(f"[{sev}] {msg}")
         blocking += sev in ("HIGH", "MED")
+    if low_skipped:
+        print(f"[LOW] ({low_skipped} advisory item(s) omitted by --quiet-low; rerun without it before final delivery)")
     verdict = "PASS" if blocking == 0 else f"FAIL ({blocking} blocking)"
     print("-" * 60)
     print(f"gate: {verdict}. Read the skim lines above as a short version of the doc before delivering.")

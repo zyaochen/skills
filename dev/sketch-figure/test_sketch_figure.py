@@ -265,7 +265,7 @@ class TestSkillContract(unittest.TestCase):
         md = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         lines = md.splitlines()
         self.assertLessEqual(len(lines), 100, "SKILL.md should stay concise (<= 100 lines)")
-        # Frontmatter must not have top-level version (agentbuddy platform lint)
+        # Frontmatter must not have top-level version (Agent Skills static lint)
         fm = re.search(r"^---\n(.*?)\n---", md, flags=re.DOTALL)
         self.assertIsNotNone(fm)
         fm_text = fm.group(1)
