@@ -30,4 +30,4 @@ print('docids', len(D), '已登记', ok, '侧别不符', len(side), '未登记',
 for s in side:
     print('  SIDE', s)
 for k in miss:
-    print('  MISS', k, '→ 查到标题后 python3 register.py NN --w ... --p ...，或按 references/dual-variant/registry.md 手工补')
+    print('  MISS', k, '→ 查到标题后 python3 register.py NN --w ... --p ...，或按 references/registry.md 手工补')

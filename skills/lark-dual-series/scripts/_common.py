@@ -2,7 +2,7 @@
 
 两层数据，都不写进代码：
   config   和篇号无关的规则、配色、模板文案、阈值、外部工具路径。默认值在
-           assets/profiles/dual-variant/config.default.json，
+           assets/config.default.json，
            $SERIES_HOME/config.json（兼容 $LLM_SERIES_HOME）里写的键按深合并覆盖默认值
   registry 篇号相关的一切（token、标题、层级、总览篇号、样板、基线区间、文风豁免），
            只在 $SERIES_HOME/registry.json
@@ -19,8 +19,8 @@
 import json, os, re, subprocess, sys
 from pathlib import Path
 
-SKILL = str(Path(__file__).resolve().parents[2])
-_DEFAULT = os.path.join(SKILL, 'assets', 'profiles', 'dual-variant', 'config.default.json')
+SKILL = str(Path(__file__).resolve().parents[1])
+_DEFAULT = os.path.join(SKILL, 'assets', 'config.default.json')
 
 
 def _merge(a, b):
@@ -98,7 +98,7 @@ def strip_noise(xml):
 def registry():
     p = os.path.join(HOME, 'registry.json')
     if not os.path.exists(p):
-        sys.exit(f'找不到 {p}。先运行 python3 {SKILL}/scripts/dual_variant/init_home.py，或设置 SERIES_HOME（兼容 LLM_SERIES_HOME）。')
+        sys.exit(f'找不到 {p}。先运行 python3 {SKILL}/scripts/init_home.py，或设置 SERIES_HOME（兼容 LLM_SERIES_HOME）。')
     with open(p, encoding='utf-8') as f:
         return json.load(f)
 
@@ -107,7 +107,7 @@ def role(R, name):
     """registry roles 里的篇号：hub（总览）、papers（论文清单）、efficiency（效率全景图）。没配就退出，不猜。"""
     n = (R.get('roles') or {}).get(name)
     if n is None:
-        sys.exit(f'registry.json 缺 roles.{name}，见 references/dual-variant/registry.md')
+        sys.exit(f'registry.json 缺 roles.{name}，见 references/registry.md')
     return str(n)
 
 

@@ -34,7 +34,7 @@ files = {
     'facts.md': f'''# {a.topic} — facts.md
 
 调研日期：TODO。状态：VERIFIED 读过一手来源；PARTIAL 只读到摘要或二手转述；UNVERIFIED 不进正文。
-格式见 references/dual-variant/research_brief.md。
+格式见 references/research_brief.md。
 
 ## 0. 系列已有覆盖（不要重复）
 - TODO：在 work/fa 里按关键词查，写清篇号和章节号
@@ -64,7 +64,7 @@ REFS = {
 <p>〔图位 K1〕</p>
 <p>{TPL['split_pointer']}：TODO 先在总览里找相邻篇目（{{{{C{HUB:02d}}}}} 只是占位，换成实际篇号），写成“TODO 见 {{{{C+篇号}}}} 第 X 章”。</p>
 ''',
-    'charts.md': f'# 图表说明（{title}）\n\n每个图位一节，标题写成“## 〔图位 K1〕标题”，带 ```mermaid 代码块的编译时直接换成画板。规范见 references/dual-variant/chart_brief.md。\n',
+    'charts.md': f'# 图表说明（{title}）\n\n每个图位一节，标题写成“## 〔图位 K1〕标题”，带 ```mermaid 代码块的编译时直接换成画板。规范见 references/chart_brief.md。\n',
 }
 for i in range(1, a.chapters + 1):
     last = i == a.chapters

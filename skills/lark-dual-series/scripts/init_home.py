@@ -1,6 +1,6 @@
 """初始化数据目录：python3 init_home.py
-已有 registry.json 时只检查字段，不覆盖。新环境会从 assets/profiles/dual-variant/registry.example.json 复制一份模板，
-里面的 token 都是占位，要换成真实值（向维护者要现行的 registry.json，或按 references/dual-variant/registry.md 逐项填）。
+已有 registry.json 时只检查字段，不覆盖。新环境会从 assets/registry.example.json 复制一份模板，
+里面的 token 都是占位，要换成真实值（向维护者要现行的 registry.json，或按 references/registry.md 逐项填）。
 """
 import json, os, shutil
 from _common import HOME, WORK, FA, SKILL, VARIANTS
@@ -8,7 +8,7 @@ from _common import HOME, WORK, FA, SKILL, VARIANTS
 os.makedirs(FA, exist_ok=True)
 p = os.path.join(HOME, 'registry.json')
 if not os.path.exists(p):
-    shutil.copy(os.path.join(SKILL, 'assets', 'profiles', 'dual-variant', 'registry.example.json'), p)
+    shutil.copy(os.path.join(SKILL, 'assets', 'registry.example.json'), p)
     print('已复制模板到', p, '，token 是占位，填好再用')
 R = json.load(open(p))
 need = ['current', 'archived', 'titles', 'layers', 'next_number', 'roles', 'style',

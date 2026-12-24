@@ -16,8 +16,8 @@
 import json, os, re, statistics as st, sys
 from _common import SKILL, W, PREFIX, TPL, CALLOUT, CHAPTER_RE, RED, SOFT, PUNCT, STRAIGHT_QUOTE, fa_path, registry
 
-BASE = os.path.join(SKILL, 'references', 'dual-variant', 'style_baseline.json')
-EXC = os.path.join(SKILL, 'references', 'dual-variant', 'style_exceptions.json')
+BASE = os.path.join(SKILL, 'references', 'style_baseline.json')
+EXC = os.path.join(SKILL, 'references', 'style_exceptions.json')
 
 
 def _style_cfg():

@@ -1,4 +1,4 @@
-"""Offline tests for skills/lark-series-builder/scripts/dual_variant. Stdlib only.
+"""Offline tests for skills/lark-dual-series/scripts. Stdlib only.
 
     python3 -m unittest discover -s dev/lark-series-builder/tests -v
 """
@@ -11,9 +11,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SKILL = ROOT / 'skills' / 'lark-series-builder'
-DUAL_SCRIPTS = SKILL / 'scripts' / 'dual_variant'
-EXAMPLES = SKILL / 'assets' / 'profiles' / 'dual-variant' / 'examples'
+SKILL = ROOT / 'skills' / 'lark-dual-series'
+DUAL_SCRIPTS = SKILL / 'scripts'
+EXAMPLES = SKILL / 'assets' / 'examples'
 
 
 def _clean_env(**overrides):
@@ -44,11 +44,11 @@ class DualVariantPathsAndEnv(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             data = json.loads(r.stdout)
             self.assertEqual(Path(data['skill']).resolve(), SKILL.resolve())
-            self.assertTrue(data['default'].endswith(os.path.join('assets', 'profiles', 'dual-variant', 'config.default.json')))
+            self.assertTrue(data['default'].endswith(os.path.join('assets', 'config.default.json')))
             self.assertTrue(data['default_exists'])
-            self.assertTrue(data['base'].endswith(os.path.join('references', 'dual-variant', 'style_baseline.json')))
+            self.assertTrue(data['base'].endswith(os.path.join('references', 'style_baseline.json')))
             self.assertTrue(data['base_exists'])
-            self.assertTrue(data['exc'].endswith(os.path.join('references', 'dual-variant', 'style_exceptions.json')))
+            self.assertTrue(data['exc'].endswith(os.path.join('references', 'style_exceptions.json')))
             self.assertTrue(data['exc_exists'])
             self.assertEqual(Path(data['home']).resolve(), Path(tmp).resolve())
 

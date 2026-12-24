@@ -1,17 +1,17 @@
 """doclib 源稿的最小样例。对着模板 registry 试跑：
 
     export SERIES_HOME=/tmp/llm-series-demo   # 兼容 LLM_SERIES_HOME
-    python3 <skill>/scripts/dual_variant/init_home.py
-    python3 <skill>/assets/profiles/dual-variant/examples/gen_example.py
+    python3 <skill>/scripts/init_home.py
+    python3 <skill>/assets/examples/gen_example.py
 
 产出 $SERIES_HOME/work/w_69.xml、p_69.xml、meta_69.json（账号前缀取 config series.variants）。公开版里不会出现 w_only 段落。
-69、68 是模板 registry（assets/profiles/dual-variant/registry.example.json）里的篇号；标题、导读、章标题、📎 段的固定文案都走 config template，不在源稿里手写。
-正式源稿照这个结构写，篇幅和章节数按 references/dual-variant/write_brief.md。
+69、68 是模板 registry（assets/registry.example.json）里的篇号；标题、导读、章标题、📎 段的固定文案都走 config template，不在源稿里手写。
+正式源稿照这个结构写，篇幅和章节数按 references/write_brief.md。
 样例只有两章，结尾的 style_profile 会报标了 [篇幅] 的 DRIFT，句子太少时 sent_p90 也会偏低，这些是预期的；其余结构类 DRIFT 应为 0。
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'scripts' / 'dual_variant'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 from doclib import Doc, C, TPL, title_of
 
 REFS = [

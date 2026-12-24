@@ -13,7 +13,7 @@
 import glob, io, os, re, sys, tokenize
 from pathlib import Path
 
-SKILL = str(Path(__file__).resolve().parents[2])
+SKILL = str(Path(__file__).resolve().parents[1])
 RULES = {
     '配色': r'rgb\(\d|#[0-9A-Fa-f]{6}\b',
     '篇号': r'\bLLM-\d',
@@ -52,9 +52,9 @@ def sh_spans(src):
 
 def main():
     files = sorted(
-        glob.glob(f'{SKILL}/scripts/dual_variant/*.py')
-        + glob.glob(f'{SKILL}/scripts/dual_variant/*.sh')
-        + glob.glob(f'{SKILL}/assets/profiles/dual-variant/examples/*.py')
+        glob.glob(f'{SKILL}/scripts/*.py')
+        + glob.glob(f'{SKILL}/scripts/*.sh')
+        + glob.glob(f'{SKILL}/assets/examples/*.py')
     )
     n = 0
     for f in files:

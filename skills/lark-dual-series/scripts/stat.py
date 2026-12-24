@@ -15,7 +15,7 @@ if sys.argv[1:] == ['--hub']:
     R = registry(); A = R.get('hub_anchors') or {}
     need = ['count', 'list_after', 'cards_from', 'cards_to', 'layer_count']
     if any(k not in A for k in need):
-        sys.exit(f'registry.json 缺 hub_anchors 的 {[k for k in need if k not in A]}，见 references/dual-variant/registry.md')
+        sys.exit(f'registry.json 缺 hub_anchors 的 {[k for k in need if k not in A]}，见 references/registry.md')
     hub = role(R, 'hub')
     for v in VARIANTS:
         c = load(fa_key(v, hub))

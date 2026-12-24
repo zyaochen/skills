@@ -1,6 +1,6 @@
 # skills
 
-我在用的 12 个通用 agent skill（不含任何公司内网或隐私依赖）。用来给 Claude Code / Cursor / Codex 加能力——写作与文风门禁、单篇与系列飞书文档改写、画飞书画板与手绘纯 SVG、多源材料蒸馏、Markdown 电子书流水线、跑自主工程循环、跨会话续跑、追问方案、答生活决策。每个目录一份 `SKILL.md`，规定 agent 什么时候触发、怎么干、怎么算干完。
+我在用的 14 个通用 agent skill（不含任何公司内网或隐私依赖）。用来给 Claude Code / Cursor / Codex 加能力——写作与文风门禁、单篇与系列飞书文档改写、画飞书画板与手绘纯 SVG、多源材料蒸馏、Markdown 电子书流水线、跑自主工程循环、跨会话续跑、本机 Mac 排障、追问方案、答生活决策。每个目录一份 `SKILL.md`，规定 agent 什么时候触发、怎么干、怎么算干完。
 
 ## 装
 
@@ -20,10 +20,12 @@ ln -s "$PWD/skills/skills/lark-figure" ~/.claude/skills/lark-figure
 | [feishu-doc-rewrite](skills/feishu-doc-rewrite/SKILL.md) | 单篇飞书文档安全改写：基线快照、线上漂移检测、块级写入（禁 `overwrite`）、来源隔离与交付前门禁 |
 | [lark-figure](skills/lark-figure/SKILL.md) | 飞书画板配图：模型只写内容 spec，脚本按 14 种图型排版、配色、走线与 lint 校验 |
 | [sketch-figure](skills/sketch-figure/SKILL.md) | 手绘风纯 SVG 配图：零依赖标准库，按 7 种图型生成确定性 Excalidraw 风格图与 Chrome 预览 |
-| [lark-series-builder](skills/lark-series-builder/SKILL.md) | 飞书系列文档生产与维护：支持单版本整套起稿/重写与双版本（`w`/`p` 隔离）增量维护、块级推送与画板归一 |
+| [lark-series-builder](skills/lark-series-builder/SKILL.md) | 飞书单版本系列文档生产：整套起稿、重写、批量提质、线上漂移防线与独立事实审计 |
+| [lark-dual-series](skills/lark-dual-series/SKILL.md) | 飞书双版本系列（`w`/`p`）增量维护：泄露防线、多角色索引同步、块级 `.STOP` 推送与跨租户搬运 |
 | [md-book-series](skills/md-book-series/SKILL.md) | GitHub Markdown 电子书系列流水线：建仓脚手架、章节质量门禁、计算校验与 MkDocs 站点生成 |
 | [source-distillation](skills/source-distillation/SKILL.md) | 多源材料蒸馏（整合长文主线与纪念碑谷档案双模式）：把多源公开/离线材料收束为主线长文或可探索档案 |
 | [session-resume](skills/session-resume/SKILL.md) | 跨会话续跑：检索本地 Claude Code / Cursor 会话记录，提炼可验证的 Handoff 上下文 |
+| [mac-doctor](skills/mac-doctor/SKILL.md) | 本机 Mac 通用只读诊断：关机/强重启/panic、重启前中断的 Claude Code 会话、Wi-Fi/路由/DNS 探测、开发磁盘大户与 `cursor-hooks` |
 | [grilling](skills/grilling/SKILL.md) | 按 design tree 逐轮追问方案、决策或想法，直到没有隐含假设（含「grill me」触发） |
 | [skill-guide-writer](skills/skill-guide-writer/SKILL.md) | 给已有 skill、工具、插件写 Quick Start 和升级说明，本地证据优先 |
 | [life-decision-guide](skills/life-decision-guide/SKILL.md) | 基于《高性价比人生指南》离线快照回答生活选择，注明出处 |
@@ -61,6 +63,9 @@ python3 -B -m unittest discover -s dev/writing-style-optimizer -p 'test_*.py'
 python3 -B -m unittest discover -s dev/feishu-doc-rewrite   -p 'test_*.py'
 python3 -B -m unittest discover -s dev/lark-series-builder/tests -p 'test_*.py'
 bash skills/lark-series-builder/scripts/selftest.sh         # 期望输出 SELFTEST OK
+python3 -B -m unittest discover -s dev/lark-dual-series/tests -p 'test_*.py'
+python3 skills/lark-dual-series/scripts/lint_hardcode.py    # 期望输出 hardcode 0
+python3 -B -m unittest discover -s dev/mac-doctor           -p 'test_*.py'
 python3 -B -m unittest discover -s dev/life-decision-guide  -p 'test_*.py'
 ```
 
