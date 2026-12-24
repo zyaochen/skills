@@ -2,7 +2,7 @@
 
 一套给 Claude Code、Cursor 与 Codex 用的个人 agent skill，目前收了 15 个，覆盖写作、制图、工程循环与本机排障。
 
-每个目录一份 `SKILL.md`，只做一件事：说清什么时候触发、怎么推进、拿什么脚本验收。写作、配图与门禁都和发布平台解耦，可以单独拎一个来用，也可以按需拼成一条流水线。
+每个目录一份 `SKILL.md`，只做一件事：说清什么时候触发、怎么推进、拿什么脚本验收。写作、配图与校验都和发布平台解耦，可以单独拎一个来用，也可以按需拼成一条流水线。
 
 ## 安装
 
@@ -25,12 +25,12 @@ ln -s "$PWD/skills/skills/editorial-figure" ~/.claude/skills/editorial-figure
 | [doc-source-gate](skills/doc-source-gate/SKILL.md) | 守住来源边界与交付底线：隔离每篇文档的引用白名单，统一跑完文风、图表数字与豁免检查 |
 | [editorial-figure](skills/editorial-figure/SKILL.md) | 编辑部风格纯 SVG 制图：模型只写内容 spec，由脚本按 15 种图型确定性排版、走线并做几何校验 |
 | [sketch-figure](skills/sketch-figure/SKILL.md) | 手绘手账风纯 SVG 配图：零第三方依赖，按 7 种图型生成深浅色通吃的 Excalidraw 风格图 |
-| [md-book-series](skills/md-book-series/SKILL.md) | Markdown 电子书系列流水线：建仓脚手架、章节质量门禁、多书模板同步与 MkDocs 站点生成 |
+| [md-book-series](skills/md-book-series/SKILL.md) | Markdown 电子书系列流水线：建仓脚手架、章节质量校验、多书模板同步与 MkDocs 站点生成 |
 | [source-distillation](skills/source-distillation/SKILL.md) | 多源材料蒸馏：精读并核验原始材料，按需要收束为论证长文或纪念碑谷式可探索档案 |
 
 ### 飞书传输与系列维护
 
-只在目标平台是飞书时按需挂载，把接口协议和防误操作护栏收在一处。
+只在目标平台是飞书时按需挂载，把接口协议和防误操作规则收在一处。
 
 | skill | 做什么 |
 |---|---|
@@ -96,7 +96,7 @@ python3 -B -m unittest discover -s dev/mac-doctor -p 'test_*.py'
 python3 -B -m unittest discover -s dev/life-decision-guide -p 'test_*.py'
 ```
 
-## 边界与约定
+## 边界与限制
 
 - **所有线上写操作默认只预览**：`lark-doc-publish` 的 `doc_patch.py`、`doc_rebuild.py` 与 `wb_publish.py put` 均默认 dry-run，显式传入 `--yes` 才真正落盘。
 - **长程改动隔离执行**：`evidence-loop` 在独立 worktree 内迭代，所有结果经人批准后才合回主分支。
