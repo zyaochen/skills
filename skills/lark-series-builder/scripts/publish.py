@@ -3,15 +3,20 @@
     python3 publish.py 05             # lint -> overwrite -> drafts/05/pv/figNN.jpg
     python3 publish.py 05 --dry       # lint only
     python3 publish.py 05 --previews  # re-export previews of what is live
+    python3 publish.py 05 --force     # overwrite even though the live doc was edited online since the last sync
 
 The token comes from the registry (spec/series.json); never pass one by hand. The live version before the
-overwrite is saved to drafts/NN/live_before.xml. A response with result != success (e.g. partial_success
+overwrite is saved to drafts/NN/live_before.xml. drafts/NN/live_synced.xml is the live doc as of the last
+publish or pull; if the live doc no longer matches it, someone edited it online and the overwrite would drop
+those edits, so publish refuses until they are pulled into the segments (or --force).
+A response with result != success (e.g. partial_success
 'ViewType(oneof)') usually means unsupported tags slipped in: run normalize.py, rebuild, publish again.
 lark-cli runs as --as user only.
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -21,6 +26,24 @@ from _series import ddir, docs, lark, load  # noqa: E402
 
 def fetch(tok, cwd):
     return lark(['docs', '+fetch', '--as', 'user', '--doc', tok], cwd)['data']['document']['content']
+
+
+def _flat(xml):
+    return re.sub(r'\s+', '', xml)
+
+
+def guard_online_edits(cur, d, num):
+    """Refuse to overwrite edits made online since the last publish/pull, unless --force."""
+    synced = os.path.join(d, 'live_synced.xml')
+    if not os.path.exists(synced):
+        print(f'NOTE no {synced}: cannot tell whether the live doc was edited online; it is saved to live_before.xml')
+        return
+    with open(synced, encoding='utf-8') as f:
+        if _flat(f.read()) == _flat(cur) or '--force' in sys.argv:
+            return
+    sys.exit(f'the live doc changed since the last publish/pull ({synced}): it was edited online. '
+             f'Diff live_before.xml against it, carry those edits into seg/*.xml (or pull.py {num} --force), '
+             f'rebuild, then publish. --force overwrites the online edits.')
 
 
 def previews(tok, d):
@@ -50,7 +73,9 @@ def main():
         sys.exit('lint has ERROR lines; fix the segments, rebuild, then publish')
     if '--dry' in sys.argv:
         return
-    open(os.path.join(d, 'live_before.xml'), 'w', encoding='utf-8').write(fetch(tok, d))
+    cur = fetch(tok, d)
+    open(os.path.join(d, 'live_before.xml'), 'w', encoding='utf-8').write(cur)
+    guard_online_edits(cur, d, num)
     j = lark(['docs', '+update', '--as', 'user', '--doc', tok, '--command', 'overwrite', '--content', '@doc.xml'], d)
     json.dump(j, open(os.path.join(d, 'publish_resp.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     data = j.get('data', {})
@@ -60,6 +85,7 @@ def main():
     if not j.get('ok') or data.get('result') not in (None, 'success'):
         sys.exit('overwrite did not fully succeed, see publish_resp.json (run normalize.py, rebuild, retry)')
     previews(tok, d)
+    shutil.copyfile(os.path.join(d, 'live.xml'), os.path.join(d, 'live_synced.xml'))
 
 
 if __name__ == '__main__':

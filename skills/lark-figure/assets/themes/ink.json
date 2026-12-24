@@ -1,0 +1,69 @@
+{
+ "_readme": "High-contrast minimal ink preset for lark-figure (use via --theme ink). Crisp white paper, deep charcoal ink, restrained accents.",
+ "canvas": {
+  "width": 1200,
+  "pad": 40,
+  "radius": 12,
+  "bg": "#FFFFFF",
+  "border": "#D4D8DF",
+  "min_height": 420,
+  "max_height": 1100,
+  "lint_height": [420, 960],
+  "size_width_range": [1000, 1300],
+  "aspect_widths": {"narrow": 1000, "normal": 1200, "wide": 1300},
+  "density_row_scale": {"compact": 0.8, "normal": 1.0, "airy": 1.15}
+ },
+ "title": {"y": 58, "size": 28, "min": 24, "max": 30},
+ "subtitle": {"y": 92, "size": 14},
+ "body_top": 128,
+ "body_top_no_sub": 100,
+ "source": {"prefix": "来源：", "default": "来源：本文整理", "bottom": 24, "size": 12},
+ "footer_gap": 64,
+ "type": {
+  "head": 18,
+  "card_title": 20,
+  "body": 14,
+  "small": 13,
+  "tiny": 12,
+  "metric": 26,
+  "line_height": 1.55
+ },
+ "measure": {"cjk": 1.06, "upper": 0.68, "lower": 0.56, "digit": 0.6, "narrow": 0.32, "wide": 0.99, "space": 0.3,
+             "other": 0.62, "bold_cjk": 1.2, "bold_latin": 1.27, "pad": 4},
+ "space": {
+  "gap": 24,
+  "tight": 12,
+  "inset": 20,
+  "arrow_gap": 56,
+  "section_gap": 32
+ },
+ "radius": {"panel": 8, "chip": 6, "bar": 3},
+ "stroke": {"thin": 1, "panel": 1.5, "emph": 2, "arrow": 2},
+ "ink": "#111827",
+ "sub": "#4B5563",
+ "arrow": "#6B7280",
+ "rule": "#CBD2DB",
+ "divider": "#E5E7EB",
+ "track": "#F3F4F6",
+ "card": "#FFFFFF",
+ "families": {
+  "blue":   {"ink": "#1D4ED8", "main": "#2563EB", "line": "#93C5FD", "bg": "#EAF2FF", "bg2": "#F5F9FF"},
+  "green":  {"ink": "#065F46", "main": "#047857", "line": "#6EE7B7", "bg": "#E6F7F1", "bg2": "#F2FBF8"},
+  "orange": {"ink": "#92400E", "main": "#B45309", "line": "#F5B971", "bg": "#FEF3E2", "bg2": "#FFF9F0"},
+  "red":    {"ink": "#991B1B", "main": "#DC2626", "line": "#F5A3A3", "bg": "#FEECEC", "bg2": "#FFF5F5"},
+  "purple": {"ink": "#4C1D95", "main": "#5B21B6", "line": "#B89DF2", "bg": "#EFEBFB", "bg2": "#F8F6FE"},
+  "gray":   {"ink": "#4B5563", "main": "#9CA3AF", "line": "#D4D8DF", "bg": "#F3F4F6", "bg2": "#FFFFFF"}
+ },
+ "tones": {
+  "main": "blue",
+  "contrast": "orange",
+  "good": "green",
+  "risk": "red",
+  "extra": "purple",
+  "base": "gray"
+ },
+ "neutral": ["#111827", "#4B5563", "#6B7280", "#9CA3AF", "#CBD2DB", "#D4D8DF", "#E5E7EB", "#F3F4F6", "#FFFFFF"],
+ "max_families": 5,
+ "forbidden_svg": ["filter", "linearGradient", "radialGradient", "pattern", "clipPath", "mask", "marker", "image", "script", "foreignObject", "style"],
+ "title_label_suffixes": ["架构图", "流程图", "示意图", "结构图", "对比图", "概览", "总览", "一览", "简介", "介绍", "示例"]
+}

@@ -14,6 +14,7 @@ and the canvas height fits the content when h is omitted:
 Components: card, panel (legacy signature), note, flow, stack, bars, groups, lanes, table, legend, tag, badge,
 plus primitives text, para, rect, line, arrow, circle and the layout helper cols().
 check_svg(svg_text) is the checker used by svgcheck.py and lint_doc.py ('E ...' = must fix, 'W ...' = look).
+It also runs lark-figure's render lint (board-breaking rules only) when that skill sits next to this one.
 Style values come from config `board` (assets/series.default.json, overridable per series).
 """
 import math
@@ -27,6 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _series import load  # noqa: E402
 
 BOARD = load(required=False)['board']
+LFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                        'lark-figure', 'scripts')
 FAM = BOARD['families']
 INK, SUB, LINE, BG = BOARD['ink'], BOARD['sub'], BOARD['line'], BOARD['bg']
 ARROW, TRACK, CARD = BOARD['arrow'], BOARD['track'], BOARD['card']
@@ -269,6 +272,10 @@ class Board:
         w = w or self.w - 40 - x
         ax0, aw = x + label_w, w - label_w
         sx = aw / t_max
+        # grid lines go first so the lanes drawn on top hide them instead of striking through span labels
+        for k in range(ticks + 1 if ticks else 0):
+            tx = ax0 + aw * k / ticks
+            self.line(tx, y - 4, tx, y + len(lanes) * (lane_h + gap) - gap + 4, LINE, 1, dash=True)
         for i, (lab, spans) in enumerate(lanes):
             ly = y + i * (lane_h + gap)
             self.text(ax0 - 12, ly + lane_h * 0.65, lab, 14, INK, anchor='end')
@@ -282,7 +289,6 @@ class Board:
         if ticks:
             for k in range(ticks + 1):
                 tx = ax0 + aw * k / ticks
-                self.line(tx, y - 4, tx, end + 4, LINE, 1, dash=True)
                 self.text(tx, end + 22, f'{t_max * k / ticks:g}{unit}', 12, SUB, anchor='middle')
             end += 26
         return end
@@ -410,6 +416,17 @@ def _inter(a, b):
     return w * h if w > 0 and h > 0 else 0.0
 
 
+def _render_lint(svg):
+    """lark-figure's render profile: parse, unsupported elements, text overlap/spill/off canvas, lines through text."""
+    if not os.path.isdir(os.path.join(LFIG_DIR, 'lfig')):
+        return [f'W lark-figure not found at {LFIG_DIR}: render lint (lines through text, overlap) skipped']
+    if LFIG_DIR not in sys.path:
+        sys.path.insert(0, LFIG_DIR)
+    from lfig.lint import lint
+    m = re.search(r'<svg\b.*</svg>', svg, re.DOTALL)
+    return [f'{lv} {code}: {msg}' for lv, code, msg in lint(m.group(0) if m else svg, profile='render')]
+
+
 def check_svg(svg, board=None):
     """Layout and house-style check. Returns ['E …' must fix, 'W …' look and fix unless a clear false positive]."""
     B = board or BOARD
@@ -417,6 +434,7 @@ def check_svg(svg, board=None):
     m = FORBIDDEN.search(svg)
     if m:
         out.append(f'E forbidden element <{m.group(1)}>')
+    out += _render_lint(svg)
     try:
         root = ET.fromstring(re.sub(r'^\s*<\?xml[^>]*\?>', '', svg.strip()))
     except ET.ParseError as e:

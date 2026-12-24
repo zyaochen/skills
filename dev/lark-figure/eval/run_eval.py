@@ -3,14 +3,12 @@
 
   run_eval.py prompt CASE_ID                 # the exact prompt a model gets for one case
   run_eval.py score DIR [--label NAME]       # score DIR/<case_id>.json files, however they were produced
-  run_eval.py run -m MODEL [-m MODEL ...] -o DIR    # drive `codex exec` through the llmgw gateway, then score
-  run_eval.py run --runner ccl -m MODEL ... -o DIR  # drive Claude Code on the llmbox profile (the `ccl` alias)
+  run_eval.py run -m MODEL [-m MODEL ...] -o DIR       # drive `codex exec`, then score
+  run_eval.py run --runner claude -m MODEL ... -o DIR  # drive Claude Code CLI (`--bare`), then score
 
-`run` with the codex runner needs LLMGW_OPENAI_API_KEY in the environment and always passes
-`-c model_provider=llmgw`; without the key it exits 2 before starting any process, so a request can never fall back
-to another endpoint. The ccl runner goes through ~/.claude/bin/claude-run llmbox, which resolves its own credential
-and refuses to start without a gateway URL; it runs `--bare` (no CLAUDE.md, hooks or memory) with skills disabled, so
-the model sees only the skill copy in its workdir. Either way this script never reads, prints or writes a credential.
+`run` with the codex runner requires OPENAI_API_KEY (or a custom key env via LFIG_EVAL_KEY_VAR); without the key it
+exits 2 before starting any process. The claude runner launches `claude --bare` with slash commands disabled so the
+model sees only the skill copy in its workdir. Either way this script never reads, prints or writes a credential.
 
 Scores are mechanical (does it build, did the engine have to rewrite or drop anything, color and emphasis discipline,
 chart type). Whether the figure is good is still a human look at the rendered PNGs.
@@ -28,9 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 SKILL = os.path.join(ROOT, 'skills', 'lark-figure')
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
 
-KEY_VAR, PROVIDER = 'LLMGW_OPENAI_API_KEY', 'llmgw'
-CLAUDE_RUN, CCL_PROFILE = os.path.expanduser('~/.claude/bin/claude-run'), 'llmbox'
-CCL_TOOLS = 'Read Write Edit Glob Grep Bash(python3:*) Bash(ls:*) Bash(cat:*)'
+KEY_VAR = os.environ.get('LFIG_EVAL_KEY_VAR', 'OPENAI_API_KEY')
+PROVIDER = os.environ.get('LFIG_EVAL_PROVIDER', '')
+CLAUDE_TOOLS = 'Read Write Edit Glob Grep Bash(python3:*) Bash(ls:*) Bash(cat:*)'
 PROMPT = """You have one skill available, in the directory ./lark-figure .
 Read ./lark-figure/SKILL.md first and follow it.
 Use only what is in that directory; do not use the network and do not write to Lark.
@@ -103,11 +101,13 @@ def score_dir(d, label):
 
 
 def agent_cmd(runner, model, work, prompt):
-    if runner == 'ccl':
-        return ['bash', CLAUDE_RUN, CCL_PROFILE, '--bare', '--disable-slash-commands', '--model', model,
-                '--permission-mode', 'acceptEdits', '--allowedTools', CCL_TOOLS, '-p', prompt]
-    return ['codex', 'exec', '-c', f'model_provider={PROVIDER}', '-m', model, '-s', 'workspace-write',
-            '--skip-git-repo-check', '--ephemeral', '-C', work, prompt]
+    if runner == 'claude':
+        return ['claude', '--bare', '--disable-slash-commands', '--model', model,
+                '--permission-mode', 'acceptEdits', '--allowedTools', CLAUDE_TOOLS, '-p', prompt]
+    cmd = ['codex', 'exec']
+    if PROVIDER:
+        cmd += ['-c', f'model_provider={PROVIDER}']
+    return cmd + ['-m', model, '-s', 'workspace-write', '--skip-git-repo-check', '--ephemeral', '-C', work, prompt]
 
 
 def run_model(runner, model, out_dir, timeout, only=None):
@@ -144,7 +144,7 @@ def main(argv=None):
     s = sub.add_parser('run')
     s.add_argument('-m', '--model', action='append', required=True)
     s.add_argument('-o', '--out', required=True)
-    s.add_argument('--runner', choices=('codex', 'ccl'), default='codex')
+    s.add_argument('--runner', choices=('codex', 'claude'), default='codex')
     s.add_argument('--case', action='append', help='run only these case ids (repeatable); scoring still covers all')
     s.add_argument('--timeout', type=int, default=900)
     a = p.parse_args(argv)
@@ -158,12 +158,11 @@ def main(argv=None):
         label = a.label or os.path.basename(os.path.abspath(a.dir))
         print(json.dumps(score_dir(a.dir, label), ensure_ascii=False, indent=1))
         return 0
-    if a.runner == 'ccl' and not (os.path.isfile(CLAUDE_RUN) and shutil.which('claude')):
-        print(f'the ccl runner needs {CLAUDE_RUN} and claude on PATH', file=sys.stderr)
+    if a.runner == 'claude' and not shutil.which('claude'):
+        print('the claude runner needs claude on PATH', file=sys.stderr)
         return 2
     if a.runner == 'codex' and not os.environ.get(KEY_VAR):
-        print(f'{KEY_VAR} is not set. `run` only goes through the {PROVIDER} gateway and will not start without it.',
-              file=sys.stderr)
+        print(f'{KEY_VAR} is not set. `run` will not start without an explicit API key.', file=sys.stderr)
         return 2
     if a.runner == 'codex' and not shutil.which('codex'):
         print('codex CLI not found on PATH', file=sys.stderr)

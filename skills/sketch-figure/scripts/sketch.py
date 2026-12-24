@@ -6,7 +6,7 @@ Subcommands:
   example <type> [--fields]                  Print a runnable example JSON or field summary
   build <spec.json> [-o out] [--preview]     Build one JSON spec to SVG (+ optional 2x PNG)
   batch --figures DIR --out DIR [--check]    Batch build or CI-check a directory of specs
-  lint <file.svg>                            Check pure-SVG safety (viewBox, bg rect, no script)
+  lint <file.svg>                            Check pure-SVG safety & rendered <text> overlaps
 """
 
 from __future__ import annotations
@@ -64,9 +64,9 @@ TYPE_INFO: dict[str, dict[str, object]] = {
         ],
         "fields": {
             "nodes[]": "{id, label, role?, tone?, icon?}",
-            "messages[]": "{from, to, t1, t2, label?, tone?, dashed?, lost?, mono?}",
-            "events[]": "{node, t, t2?, label, tone?, kind?(dot|gc_pause|crash), pos?(above|below)}",
-            "partitions[]": "{t1, t2, between:[idA,idB], label?}",
+            "messages[]": "{from, to, t1, t2, label?, tone?, dashed?, lost?, style?(solid|dashed|drop|slow), mono?}",
+            "events[]": "{node, t, t2?, label, tone?, kind?(dot|commit|gc_pause|crash), pos?(above|below)}",
+            "partitions[]": "{t1, t2, between:[idA,idB] | after_row:int, label?}",
             "callouts[]": "{node, t, text, side?(top|bottom), tone?}",
         },
     },
@@ -167,8 +167,8 @@ TYPE_INFO: dict[str, dict[str, object]] = {
         ],
         "fields": {
             "states[]": "{id, label, sub?, row, col, tone?, icon?}",
-            "transitions[]": "{from, to, label?, tone?, style?(solid|dashed), curve?}",
-            "guards[]": "底部不变量 / 护栏列表",
+            "transitions[]": "{from, to, label?, tone?, dashed?, style?(solid|dashed), curve?}",
+            "guards[]": "底部不变量 / 约束列表（自动折行）",
             "guards_title": "守卫盒标题（默认 '核心不变量（Safety Guards）'）",
         },
     },
@@ -337,7 +337,8 @@ def cmd_lint(args: argparse.Namespace) -> int:
     if not path.is_file():
         print(f"ERROR: file not found: {path}", file=sys.stderr)
         return 1
-    errs = eng.check_svg_safety(path.read_text(encoding="utf-8"))
+    svg_text = path.read_text(encoding="utf-8")
+    errs = eng.check_svg_safety(svg_text) + eng.check_svg_text_overlaps(svg_text)
     if errs:
         for e in errs:
             print(f"ERROR {path}: {e}", file=sys.stderr)

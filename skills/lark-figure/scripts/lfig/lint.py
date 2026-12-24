@@ -3,6 +3,9 @@
 Each finding is (level, code, message). Level E blocks delivery; W must be looked at in the preview.
 Codes: PARSE FORBID TRANSFORM LT PALETTE FAMILIES DARK TITLE TITLE-LABEL SOURCE SIZE FONT OVERLAP SPILL CANVAS MARGIN CROSS
        DENSITY COLOR-OVERUSE TONE-AS-CLASSIFIER PRIMARY-DUPLICATE SIZE-WIDTH
+
+profile='render' keeps only RENDER_CODES: what breaks or garbles the figure on the board whatever its house
+style. Other figure toolkits (series builders with their own palette and frame) gate on that subset.
 """
 import colorsys
 import re
@@ -69,14 +72,60 @@ def _style_colors(el):
     return [_norm(c) for c in out if not c.strip().startswith('url(')]
 
 
-def _text_box(el):
-    s = ''.join(el.itertext()).strip()
-    size = _num(el.get('font-size'), 14)
-    x, y = _num(el.get('x')), _num(el.get('y'))
-    w = measure(s, size, el.get('font-weight') == 'bold')
-    a = el.get('text-anchor', 'start')
-    x0 = x - w / 2 if a == 'middle' else x - w if a == 'end' else x
+TRANSLATE = re.compile(r'translate\(\s*([-\d.eE]+)[\s,]*([-\d.eE]*)\s*\)')
+
+
+def _context(root):
+    """Per element: (dx, dy) from translate() on it and its ancestors, or None under rotate/scale (geometry unknown),
+    and the inherited font-size. Hand-written and exported SVG often place groups with translate."""
+    ctx = {}
+
+    def walk(el, off, size):
+        tr = el.get('transform') or ''
+        if off is not None and tr:
+            if re.search(r'rotate|scale|matrix|skew', tr):
+                off = None
+            else:
+                for m in TRANSLATE.finditer(tr):
+                    off = (off[0] + float(m.group(1)), off[1] + float(m.group(2) or 0))
+        size = _num(el.get('font-size'), size) if el.get('font-size') else size
+        ctx[el] = (off, size)
+        for ch in el:
+            walk(ch, off, size)
+
+    walk(root, (0.0, 0.0), 14.0)
+    return ctx
+
+
+def _box(s, x, y, size, bold, anchor):
+    w = measure(s, size, bold)
+    x0 = x - w / 2 if anchor == 'middle' else x - w if anchor == 'end' else x
     return (x0, y - size * 0.85, x0 + w, y + size * 0.22, s, size)
+
+
+def _text_box(el, off=(0.0, 0.0), size=None):
+    s = ''.join(el.itertext()).strip()
+    size = _num(el.get('font-size'), size or 14)
+    x, y = _num(el.get('x')) + off[0], _num(el.get('y')) + off[1]
+    return _box(s, x, y, size, el.get('font-weight') == 'bold', el.get('text-anchor', 'start'))
+
+
+def _text_boxes(el, off=(0.0, 0.0), size=None):
+    """One box per line: exported SVG puts each line in a <tspan> that carries its own y (and maybe x).
+    Whiteboard exports nest a second tspan with its own x and anchor; the innermost x/anchor wins, as in renderers."""
+    lines = [t for t in el if t.tag.replace(NS, '') == 'tspan' and t.get('y') is not None]
+    if not lines:
+        return [_text_box(el, off, size)]
+    size = _num(el.get('font-size'), size or 14)
+    out = []
+    for t in lines:
+        chain = [el, *t.iter()]
+        anchor = next(i.get('text-anchor') for i in reversed(chain) if i.get('text-anchor') or i is el) or 'start'
+        bold = (t.get('font-weight') or el.get('font-weight')) == 'bold'
+        x = _num(next(i.get('x') for i in reversed(chain) if i.get('x') is not None or i is el)) + off[0]
+        out.append(_box(''.join(t.itertext()).strip(), x, _num(t.get('y')) + off[1],
+                        _num(t.get('font-size'), size), bold, anchor))
+    return out
 
 
 def _inter(a, b):
@@ -97,7 +146,20 @@ def _seg_hits(p, q, box):
     return False
 
 
-def lint(svg_text):
+RENDER_CODES = frozenset({'PARSE', 'FORBID', 'TRANSFORM', 'LT', 'DARK', 'FONT', 'CANVAS', 'OVERLAP', 'SPILL', 'CROSS'})
+PROFILES = ('full', 'render')
+
+
+def lint(svg_text, profile='full'):
+    if profile not in PROFILES:
+        raise ValueError(f'unknown lint profile {profile!r}; one of {", ".join(PROFILES)}')
+    found = _lint(svg_text)
+    if profile == 'render':
+        found = [f for f in found if f[1] in RENDER_CODES]
+    return found
+
+
+def _lint(svg_text):
     out = []
 
     def add(level, code, msg):
@@ -123,6 +185,7 @@ def lint(svg_text):
     pal, fams = palette(), set()
     off, dark_fills, texts, rects, segs, margin_hits = set(), [], [], [], [], []
     covers = []  # (box, order) of opaque filled rects: they hide lines drawn before them
+    ctx = _context(root)
     for order, el in enumerate(root.iter()):
         tag = el.tag.replace(NS, '')
         for c in _style_colors(el):
@@ -131,19 +194,23 @@ def lint(svg_text):
             f = family_of(c)
             if f and f != 'gray':
                 fams.add(f)
+        (dx, dy), size = ctx[el][0] or (None, None), ctx[el][1]
+        if dx is None:
+            continue  # rotated or scaled: its geometry is not modelled
         if tag == 'text':
-            box = _text_box(el)
-            if box[4]:
-                texts.append((box, el))
+            texts += [(box, el) for box in _text_boxes(el, (dx, dy), size) if box[4]]
         elif tag in ('line', 'polyline') and lightness(_norm(el.get('stroke') or '')) > 0.9:
             continue  # hairline gridlines/dividers may pass behind text
         elif tag == 'line':
-            segs.append((((_num(el.get('x1')), _num(el.get('y1'))), (_num(el.get('x2')), _num(el.get('y2')))), order))
+            segs.append((((_num(el.get('x1')) + dx, _num(el.get('y1')) + dy),
+                          (_num(el.get('x2')) + dx, _num(el.get('y2')) + dy)), order))
         elif tag == 'polyline':
-            pts = [tuple(float(v) for v in p.split(',')) for p in (el.get('points') or '').split() if ',' in p]
+            pts = [(float(px) + dx, float(py) + dy) for px, py in
+                   (p.split(',')[:2] for p in (el.get('points') or '').split() if ',' in p)]
             segs += [(sg, order) for sg in zip(pts, pts[1:])]
         elif tag == 'rect':
             x, y, w, h = (_num(el.get(k)) for k in ('x', 'y', 'width', 'height'))
+            x, y = x + dx, y + dy
             fill = (el.get('fill') or '').lower()
             if fill not in ('', 'none', 'transparent') and el.get('fill-opacity') in (None, '1'):
                 covers.append(((x, y, x + w, y + h), order))
@@ -177,19 +244,21 @@ def lint(svg_text):
             if any(_inter(box, r) > 0 for r in dark_fills):
                 add('E', 'DARK', f'text {box[4][:16]!r} sits on a dark fill; use the family bg + ink instead')
                 break
-    # title: the biggest text near the top, bold, inside the title size range
-    tops = [(box, el) for box, el in texts if box[3] < 110]
-    title = max(tops, key=lambda t: t[0][5]) if tops else None
-    if not title or not T['title']['min'] <= title[0][5] <= T['title']['max'] or title[1].get('font-weight') != 'bold':
-        add('E', 'TITLE', f'need a bold title {T["title"]["min"]}-{T["title"]["max"]}px at the top-left (y≈{T["title"]["y"]})')
-    else:
-        s = title[0][4]
-        if len(s) <= 8 or any(s.endswith(suf) for suf in T['title_label_suffixes']):
-            add('W', 'TITLE-LABEL', f'title {s!r} reads like a label; state the takeaway instead '
-                                    '(e.g. "排队占了 60% 的时间" not "请求流程图")')
-    prefix = T['source']['prefix'].rstrip('：:')
-    if not any(b[4].startswith(prefix) and b[3] > H - 60 for b, _ in texts):
-        add('E', 'SOURCE', f'no "{T["source"]["prefix"]}…" line at the bottom; cite where the content came from')
+    minimal = (root.get('data-chrome') == 'minimal')
+    if not minimal:
+        # title: the biggest text near the top, bold, inside the title size range
+        tops = [(box, el) for box, el in texts if box[3] < 110]
+        title = max(tops, key=lambda t: t[0][5]) if tops else None
+        if not title or not T['title']['min'] <= title[0][5] <= T['title']['max'] or title[1].get('font-weight') != 'bold':
+            add('E', 'TITLE', f'need a bold title {T["title"]["min"]}-{T["title"]["max"]}px at the top-left (y≈{T["title"]["y"]})')
+        else:
+            s = title[0][4]
+            if len(s) <= 8 or any(s.endswith(suf) for suf in T['title_label_suffixes']):
+                add('W', 'TITLE-LABEL', f'title {s!r} reads like a label; state the takeaway instead '
+                                        '(e.g. "排队占了 60% 的时间" not "请求流程图")')
+        prefix = T['source']['prefix'].rstrip('：:')
+        if not any(b[4].startswith(prefix) and b[3] > H - 60 for b, _ in texts):
+            add('E', 'SOURCE', f'no "{T["source"]["prefix"]}…" line at the bottom; cite where the content came from')
     lo, hi = T['canvas']['lint_height']
     house_w = T['canvas']['width']
     allowed_widths = {house_w} | set(T['canvas'].get('aspect_widths', {}).values())
@@ -202,7 +271,7 @@ def lint(svg_text):
         else:
             add('E', 'SIZE-WIDTH', f'width {W:g} is neither a house width {sorted(allowed_widths)} '
                                    f'nor in size_width_range {wrange}; pick one of those (or use spec.aspect)')
-    if not lo <= H <= hi:
+    if not (minimal and H < lo) and not lo <= H <= hi:
         add('W', 'SIZE', f'height {H:g} outside {lo}-{hi}; fine for dense data, check the preview')
     small = sorted({b[5] for b, _ in texts if b[5] < T['type']['tiny']})
     if small:

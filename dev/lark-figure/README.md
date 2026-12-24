@@ -15,6 +15,6 @@ for f in skills/lark-figure/examples/*.json; do python3 skills/lark-figure/scrip
 
 逐张用图片查看器看 `/tmp/lfig/*.png`；需要验证飞书端效果时，按 `skills/lark-figure/references/publish.md` 建一篇临时文档写入并 `preview`。
 
-`plans/` 是 v1.1 的计划、评审汇总、实施指令和交接记录；`eval/` 是跨模型评测的用例和脚本（见其中 README）。
+`eval/` 是跨模型评测的用例和脚本（见其中 README）。
 
 字宽系数（`assets/theme.json` 的 `measure`）是用 whiteboard-cli 对探针字符串的 `text_shape.width` 拟合的；`test_matches_board_probe` 里记着实测值。whiteboard-cli 升级后若报 `text-overflow`，先重跑探针再调系数。

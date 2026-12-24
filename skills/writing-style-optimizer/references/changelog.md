@@ -1,0 +1,15 @@
+# writing-style-optimizer Changelog
+
+- **v1.10.0 (2026-12-19)**: Incorporated Feishu writing preferences and recent calibration fixes: added `LOW` advisory checks for insider jargon/coined slang (across prose, tables, and chart labels), stacked defensive phrasing, Token `万` vs `k`, process/revision narration in body, inline `<code>` on non-code values, and telegraphic `→`/`｜`/`·` chaining & stacked-pipe titles; fixed bare `结论：` thesis matching, bold-lead `closing_line()` extraction, and `--baseline` auto-downgrade for author-deleted honest lists; added 5-part engineering technical design variant (`genres.md`), analysis & root-cause evidence standards (`postmortem.md`), and full Feishu XML/readback/refresh conventions (`feishu-rendering.md`, 820px alignment).
+- **v1.9.0 (2026-12-17)**: Added audience-driven disclosure tiers (`--audience exec|partner|expert`, layered multi-audience mode, shared-context calibration, Cut List, Reader Cut Test) in `SKILL.md`, `references/de-ai-tone.md` §6, `scripts/draft_rules.py`, `scripts/density_checks.py`, and `scripts/check_draft.py`.
+- **v1.8.0 (2026-12-17)**: Added six anti-density-bombardment checks in `scripts/density_checks.py` wired into `scripts/check_draft.py` and documented in `references/de-ai-tone.md` §6 and `references/long-form-docs.md`.
+- **v1.7.0 (2026-12-16)**: Added `--genre postmortem` and `references/postmortem.md` (general incident postmortem spine, P0/P1/P2 & 9-field root-cause rules, DR/island-drill 9-chapter variant, island-chart data contract, command-group intake, and read-only/TBD honesty guardrails), updated `references/genres.md`, and extended `scripts/draft_rules.py` and `scripts/check_draft.py`.
+- **v1.6.0 (2026-12-16)**: Slimmed `SKILL.md` by ~45%, separated light polish from full overhaul, repositioned `check_draft.py` keyword hits as hints, and relaxed fixed `"不是…而是"` counts in `references/de-ai-tone.md`.
+- **v1.5.0 (2026-12-16)**: Added `--genre proposal` for cross-team governance and technical proposals in `references/genres.md`, `scripts/draft_rules.py`, and `scripts/check_draft.py`.
+- **v1.4.2 (2026-12-15)**: Aligned packaging with the Agent Skills static-check schema (`metadata.version`, flat string metadata, anchored TOCs on all >100-line references).
+- **v1.4.1 (2026-12-15)**: Scoped `lark-cli` doc operations strictly to low-level XML transport (skipping external opinionated formatting workflows); updated `references/feishu-rendering.md`.
+- **v1.4.0 (2026-12-04)**: Added blame-wording and borrowed-voice hints; updated Feishu safe-write to re-fetch live edits and patch block by block.
+- **v1.3.0 (2026-11-27)**: Added `references/de-ai-tone.md`; removed mandatory 回到主线 / 小结 labels in favor of natural closing prose.
+- **v1.2.1 (2026-11-19)**: Shortened frontmatter description.
+- **v1.2.0 (2026-11-18)**: Added share-out, oral briefing, SOP, and README genre spines; expanded `check_draft.py` (`--genre`, `--figures`, `--terms`, `--skim`, `--fail-on`).
+- **v1.1.0 (2026-09-30)**: Added genre routing, overhaul mode, DocxXML support, and `--baseline` / `--strict`.

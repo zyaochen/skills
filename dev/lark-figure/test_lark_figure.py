@@ -667,6 +667,56 @@ class Lint(unittest.TestCase):
                     '<text x="300" y="195" font-size="14" fill="#1F2329">盖住线的块</text>')
         self.assertNotIn('CROSS', self.codes(svg))
 
+    def test_render_profile_keeps_only_board_breaking_rules(self):
+        svg = frame('<rect x="5" y="200" width="100" height="40" fill="#123456"/>'
+                    '<text x="300" y="200" font-size="14" fill="#1F2329">被穿过的文字</text>'
+                    '<line x1="250" y1="195" x2="500" y2="195" stroke="#8F959E" stroke-width="2"/>',
+                    title='', source=False)
+        full = self.codes(svg)
+        render = {c for _, c, _ in lint(svg, profile='render')}
+        self.assertTrue({'PALETTE', 'MARGIN', 'SOURCE', 'CROSS'} <= full)
+        self.assertEqual(render, {'CROSS'})
+        with self.assertRaises(ValueError):
+            lint(svg, profile='strict')
+
+    def test_translate_offsets_text_and_shapes(self):
+        box = '<rect x="0" y="0" width="200" height="40" fill="#FFFFFF" stroke="#DEE0E3"/>'
+        label = '<text x="10" y="25" font-size="14" fill="#1F2329">平移后的盒内文字</text>'
+        inside = frame(f'<g transform="translate(300, 200)">{box}{label}</g>')
+        self.assertFalse({'SPILL', 'CANVAS'} & self.codes(inside))
+        split = frame(f'<g transform="translate(300, 200)">{box}</g><g transform="translate(450, 200)">{label}</g>')
+        self.assertIn('SPILL', self.codes(split))
+
+    def test_tspan_y_places_the_line(self):
+        box = '<rect x="300" y="200" width="200" height="40" fill="#FFFFFF" stroke="#DEE0E3"/>'
+        text = ('<g transform="translate(310, 200)"><text font-size="14" fill="#1F2329" x="0">'
+                '<tspan x="0" y="25">tspan 上的纵坐标</tspan></text></g>')
+        self.assertNotIn('SPILL', self.codes(frame(box + text)))
+
+    def test_nested_tspan_x_and_anchor_win(self):
+        box = '<rect x="300" y="200" width="160" height="40" fill="#FFFFFF" stroke="#DEE0E3"/>'
+        text = ('<g transform="translate(310, 200)"><text font-size="14" fill="#1F2329" text-anchor="middle" x="70">'
+                '<tspan x="70" y="25"><tspan x="0" text-anchor="start">白板导出的文字</tspan></tspan></text></g>')
+        self.assertNotIn('SPILL', self.codes(frame(box + text)))
+
+    def test_multiline_tspans_are_separate_lines(self):
+        lines = ''.join(f'<tspan x="300" y="{200 + 20 * i}">第 {i} 行的代码内容</tspan>' for i in range(3))
+        svg = frame(f'<text font-size="14" fill="#1F2329">{lines}</text>')
+        self.assertNotIn('OVERLAP', self.codes(svg))
+        heading = '<text x="300" y="222" font-size="14" fill="#1F2329">压在第二行上</text>'
+        self.assertIn('OVERLAP', self.codes(frame(f'<text font-size="14" fill="#1F2329">{lines}</text>{heading}')))
+
+    def test_lint_cli_profile_flag(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'x.svg')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(frame('<rect x="100" y="200" width="80" height="40" fill="#123456"/>', source=False))
+            run = lambda *extra: subprocess.run([sys.executable, os.path.join(SKILL, 'scripts', 'figure.py'),
+                                                 'lint', path, *extra], capture_output=True, text=True,
+                                                check=False)
+            self.assertEqual(run().returncode, 1)
+            self.assertEqual(run('--profile', 'render').returncode, 0)
+
     def test_four_families_rejected(self):
         body = ''.join(f'<rect x="{100 + i * 100}" y="200" width="80" height="40" fill="{c}"/>'
                        for i, c in enumerate(('#3370FF', '#FF8800', '#34C724', '#F54A45')))
@@ -677,6 +727,22 @@ class Lint(unittest.TestCase):
         s = summarize(lint(frame('')))
         self.assertTrue(s['ok'])
         self.assertEqual(s['errors'], 0)
+
+    def test_linear_gradient_and_marker_forbidden_in_all_themes_and_profiles(self):
+        for theme_name in ('default', 'editorial', 'ink'):
+            theme_path = (os.path.join(SKILL, 'assets', 'theme.json')
+                          if theme_name == 'default'
+                          else os.path.join(SKILL, 'assets', 'themes', f'{theme_name}.json'))
+            with open(theme_path, encoding='utf-8') as f:
+                data = json.load(f)
+            self.assertIn('linearGradient', data['forbidden_svg'])
+            self.assertIn('marker', data['forbidden_svg'])
+        for tag in ('<defs><linearGradient id="g"/></defs>', '<defs><marker id="m"/></defs>'):
+            svg = frame(tag)
+            for prof in ('full', 'render'):
+                with self.subTest(tag=tag, profile=prof):
+                    found = {c for sev, c, _ in lint(svg, profile=prof) if sev == 'E'}
+                    self.assertIn('FORBID', found)
 
 
 class Measure(unittest.TestCase):
@@ -803,10 +869,80 @@ class Normalize(unittest.TestCase):
         self.assertTrue(any('spec.paragraph' in n and 'ignored' in n for n in notes), notes)
 
     def test_tone_where_nothing_is_colored_is_reported(self):
-        spec = copy.deepcopy(CHARTS['graph'].DOC['example'])
-        spec['edges'][0]['tone'] = 'good'
+        spec = copy.deepcopy(CHARTS['sequence'].DOC['example'])
+        spec['messages'][0]['tone'] = 'good'
         notes = normalize(spec, CHARTS)[1]
-        self.assertEqual(notes, ['edges[0].tone is not a field here and was ignored. Fields: dashed, from, label, to'])
+        self.assertEqual(notes, ['messages[0].tone is not a field here and was ignored. Fields: from, reply, text, to'])
+
+    def test_graph_edge_tone_weight_and_emph(self):
+        spec = copy.deepcopy(CHARTS['graph'].DOC['example'])
+        spec['edges'][3]['tone'] = 'risk'
+        spec['edges'][3]['weight'] = 'heavy'
+        spec['edges'][0]['emph'] = True
+        svg, notes = build(spec)
+        self.assertEqual(notes, [])
+        self.assertEqual(errors(svg), [])
+        root = ET.fromstring(svg)
+        ns = '{http://www.w3.org/2000/svg}'
+        polylines = list(root.iter(ns + 'polyline'))
+        self.assertTrue(any(el.get('stroke') == T['families']['red']['main'] and el.get('stroke-width') == '3.5'
+                            for el in polylines))
+        self.assertTrue(any(el.get('stroke-width') == '3.5' and el.get('stroke') == T['arrow'] for el in polylines))
+        lbl = next(el for el in root.iter(ns + 'text') if el.text == '未命中')
+        self.assertEqual(lbl.get('fill'), T['families']['red']['ink'])
+        self.assertEqual(lbl.get('font-weight'), 'bold')
+
+        bad = copy.deepcopy(CHARTS['graph'].DOC['example'])
+        bad['edges'][0]['weight'] = 'huge'
+        with self.assertRaises(SpecError) as ctx:
+            build(bad)
+        self.assertIn('weight', ctx.exception.errors[0])
+
+    def test_minimal_chrome_omits_title_and_source_but_keeps_geometry_lint(self):
+        spec = copy.deepcopy(CHARTS['flow'].DOC['example'])
+        spec.pop('title')
+        spec.pop('subtitle', None)
+        spec.pop('source', None)
+        spec['chrome'] = 'minimal'
+        svg, notes = build(spec)
+        self.assertEqual(notes, [])
+        self.assertEqual(errors(svg), [])
+        root = ET.fromstring(svg)
+        self.assertEqual(root.get('data-chrome'), 'minimal')
+        self.assertLess(float(root.get('height')), T['canvas']['min_height'])
+        texts = [el.text for el in root.iter('{http://www.w3.org/2000/svg}text')]
+        self.assertFalse(any(t and t.startswith('来源') for t in texts))
+
+        # minimal chrome still rejects bad chrome value and geometry/dark/palette errors
+        with self.assertRaises(SpecError):
+            build(dict(spec, chrome='none'))
+        bad_svg = svg.replace('</svg>', '<text x="20" y="20" font-size="14" fill="#FFFFFF">白字</text></svg>')
+        self.assertIn('DARK', {code for _, code, _ in errors(bad_svg)})
+
+    def test_title_width_validation_respects_aspect(self):
+        # 36 CJK chars fits on wide (1300px, cap ≈42) at 24px, but overflows narrow (1000px, cap ≈31)
+        long_title = '宽画布下可以放得下的一句带精确口径的长判断句并且包含完整的业务范围说明'
+        wide_spec = dict(copy.deepcopy(CHARTS['flow'].DOC['example']), title=long_title, aspect='wide')
+        svg, _ = build(wide_spec)
+        self.assertEqual(errors(svg), [])
+        narrow_spec = dict(copy.deepcopy(CHARTS['flow'].DOC['example']), title=long_title, aspect='narrow')
+        with self.assertRaises(SpecError) as ctx:
+            build(narrow_spec)
+        self.assertIn('title too long', ctx.exception.errors[0])
+
+    def test_builtin_themes_render_all_examples_cleanly(self):
+        from lfig import canvas
+        self.assertEqual(set(canvas.list_themes()), {'default', 'editorial', 'ink'})
+        try:
+            for name in ('editorial', 'ink'):
+                canvas.load_theme(name)
+                for chart_name, m in CHARTS.items():
+                    with self.subTest(theme=name, chart=chart_name):
+                        svg, notes = build(copy.deepcopy(m.DOC['example']))
+                        self.assertEqual(errors(svg), [], f'{name}/{chart_name}')
+                        self.assertEqual(notes, [], f'{name}/{chart_name}')
+        finally:
+            canvas.load_theme('default')
 
     def test_messy_spec_draws_the_same_figure_as_the_clean_one(self):
         clean = {'type': 'flow', 'title': '排队占了六成时间，计算只占三成', 'subtitle': '大号数字是 p50', 'source': '线上 trace',
@@ -865,24 +1001,23 @@ class Eval(unittest.TestCase):
     script = os.path.join(HERE, 'eval', 'run_eval.py')
 
     def test_run_refuses_to_start_without_the_gateway_key(self):
-        env = {k: v for k, v in os.environ.items() if k != 'LLMGW_OPENAI_API_KEY'}
+        env = {k: v for k, v in os.environ.items() if k not in ('OPENAI_API_KEY', 'LFIG_EVAL_KEY_VAR')}
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, 'out')
             # PATH is emptied so that even a regression past the key check could not launch codex
             r = subprocess.run([sys.executable, self.script, 'run', '-m', 'any-model', '-o', out],
                                capture_output=True, text=True, check=False, env=dict(env, PATH=''))
             self.assertEqual(r.returncode, 2, r.stderr)
-            self.assertIn('LLMGW_OPENAI_API_KEY is not set', r.stderr)
+            self.assertIn('OPENAI_API_KEY is not set', r.stderr)
             self.assertFalse(os.path.exists(out))
 
-    def test_ccl_runner_refuses_to_start_without_its_launcher(self):
+    def test_claude_runner_refuses_to_start_without_cli(self):
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, 'out')
-            # HOME is an empty dir, so ~/.claude/bin/claude-run is missing; PATH is emptied as a second fence
-            r = subprocess.run([sys.executable, self.script, 'run', '--runner', 'ccl', '-m', 'any-model', '-o', out],
+            r = subprocess.run([sys.executable, self.script, 'run', '--runner', 'claude', '-m', 'any-model', '-o', out],
                                capture_output=True, text=True, check=False, env=dict(os.environ, HOME=d, PATH=''))
             self.assertEqual(r.returncode, 2, r.stderr)
-            self.assertIn('the ccl runner needs', r.stderr)
+            self.assertIn('the claude runner needs', r.stderr)
             self.assertFalse(os.path.exists(out))
 
     def test_score_counts_what_the_engine_had_to_fix(self):
@@ -890,7 +1025,7 @@ class Eval(unittest.TestCase):
             case = json.load(f)[0]
         with tempfile.TemporaryDirectory() as d:
             spec = copy.deepcopy(CHARTS['graph'].DOC['example'])
-            spec['edges'][0]['tone'] = 'good'
+            spec['edges'][0]['style'] = 'curved'
             # an untoned node is gray, so name the second family instead of leaning on the default tone
             spec['stages'][1]['nodes'][0]['tone'] = 'main'
             spec['stages'][0]['nodes'][0]['name'] = spec['stages'][0]['nodes'][0].pop('title')
@@ -942,13 +1077,49 @@ class Cli(unittest.TestCase):
             self.assertEqual(self.run_cli('build', bad, '-o', d, '--no-render').returncode, 1)
 
     def test_wrap_and_types(self):
-        self.assertIn('flow', self.run_cli('types').stdout)
+        types_out = self.run_cli('types').stdout
+        self.assertIn('flow', types_out)
+        self.assertIn('editorial', types_out)
+        self.assertIn('ink', types_out)
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, 'x.svg')
             with open(p, 'w', encoding='utf-8') as f:
                 f.write(frame(''))
             out = self.run_cli('wrap', p).stdout
             self.assertTrue(out.startswith('<whiteboard type="svg"><svg'))
+
+    def test_cli_theme_and_put_render_profile(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec_path = os.path.join(d, 'e.json')
+            with open(spec_path, 'w', encoding='utf-8') as f:
+                json.dump(CHARTS['flow'].DOC['example'], f, ensure_ascii=False)
+            r = self.run_cli('--theme', 'editorial', 'build', spec_path, '-o', d, '--no-render')
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            with open(os.path.join(d, 'e.svg'), encoding='utf-8') as f:
+                self.assertIn('#FBF9F5', f.read())
+            bad_theme = self.run_cli('--theme', 'nonexistent', 'types')
+            self.assertEqual(bad_theme.returncode, 1)
+
+            # Freeform SVG with custom palette and no house title/source:
+            # fails full profile on put, passes dry-run put under --profile render
+            free = os.path.join(d, 'free.svg')
+            with open(free, 'w', encoding='utf-8') as f:
+                f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500">'
+                        '<rect x="20" y="20" width="220" height="80" rx="12" fill="#FFF8E7" stroke="#E0A96D"/>'
+                        '<text x="40" y="66" font-size="18" fill="#2B2118">自由构图概念图</text></svg>')
+            r_full = self.run_cli('put', 'boardTok123', free)
+            self.assertEqual(r_full.returncode, 1)
+            r_render = self.run_cli('put', 'boardTok123', free, '--profile', 'render')
+            self.assertEqual(r_render.returncode, 0, r_render.stdout + r_render.stderr)
+            self.assertTrue(json.loads(r_render.stdout)['dry_run'])
+
+            # Board-breaking defect (FORBID) is still blocked under --profile render
+            broken = os.path.join(d, 'broken.svg')
+            with open(broken, 'w', encoding='utf-8') as f:
+                f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500">'
+                        '<defs><filter id="f"/></defs>'
+                        '<text x="40" y="66" font-size="18" fill="#2B2118">坏图</text></svg>')
+            self.assertEqual(self.run_cli('put', 'boardTok123', broken, '--profile', 'render').returncode, 1)
 
 
 if __name__ == '__main__':

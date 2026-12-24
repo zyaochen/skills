@@ -1,6 +1,7 @@
 """Pull a published doc back into segment drafts (entry point for improving an existing series).
 
     python3 pull.py 05                 # fetch the live doc -> drafts/05/{live.xml, refs.json, seg/*.xml, old_pv/}
+                                       # and live_synced.xml, the baseline publish.py checks online edits against
     python3 pull.py 05 --from x.xml    # use a saved XML instead of fetching
     python3 pull.py 05 --force         # existing seg/ is moved to seg_bak_N/ first (default: refuse)
     python3 pull.py 05 --no-previews   # skip exporting old whiteboard images
@@ -94,6 +95,8 @@ def main():
     files = [('s00.xml', parts[0])] + [(f's{i:02d}.xml', p) for i, p in enumerate(parts[1:], 1)]
     for name, text in files:
         open(os.path.join(seg, name), 'w', encoding='utf-8').write(text.strip() + '\n')
+    if '--from' not in sys.argv:  # the segments now hold the live doc: publish.py checks online edits against this
+        shutil.copyfile(os.path.join(d, 'live.xml'), os.path.join(d, 'live_synced.xml'))
     n_ch = len(chapter_re(cfg).findall(body))
     print(f'PULL {num}: segments={len(files)} chapters={n_ch} refs={len(refs)} (from list: {len(num_url)}) '
           f'old_figures={len(boards)}')

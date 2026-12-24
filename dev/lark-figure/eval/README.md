@@ -15,22 +15,22 @@
 
 **Claude Haiku 的代理结果不能当作 GPT / Kimi / Seed 的结论**：它和写这套技能的模型同源，对同一套措辞的理解天然更接近。
 
-`run` 的两个 runner 在合入 1.4.0 时都没有重新跑过：
+`run` 的两个 runner 均为可选驱动：
 
-- `codex`（默认）：经 `llmgw` 网关，需要 `LLMGW_OPENAI_API_KEY`。只验证了「没有 key 时以 2 退出、不启动任何进程」（有单测）。
-- `ccl`：经 `~/.claude/bin/claude-run llmbox` 驱动 Claude Code。2026-11-20 这台机器上没有这个文件，此时 `run --runner ccl` 以 2 退出、不启动任何进程（有单测）。
+- `codex`（默认）：调用 `codex exec`，需要 `OPENAI_API_KEY`（可用 `LFIG_EVAL_KEY_VAR` / `LFIG_EVAL_PROVIDER` 覆盖）；没有 key 时以 2 退出、不启动任何进程（有单测）。
+- `claude`：调用 `claude --bare`（关闭 slash command，只看到工作目录里的技能拷贝）；PATH 上找不到 `claude` 时以 2 退出（有单测）。
 
-第一次在网关环境里跑时，先用一个模型、一个用例（`--case`）确认参数可用。
+第一次跑评测时，先用一个模型、一个用例（`--case`）确认参数可用。
 
 ## 怎么跑
 
 ```bash
-# 在已经配置好 llmgw 的环境里（变量由你的网关工具注入；脚本不读取、不打印、不落盘它的值）
-python3 dev/lark-figure/eval/run_eval.py run -m gpt-5.6-terra -m kimi-k3 -o /tmp/lfig_eval
+# 使用 codex runner（凭据由环境变量提供；脚本不读取、不打印、不落盘它的值）
+python3 dev/lark-figure/eval/run_eval.py run -m gpt-5.4 -m kimi-k3 -o /tmp/lfig_eval
 # 每个模型的 spec 和每个用例的运行日志（<case>.log）在 /tmp/lfig_eval/<model>/，汇总在 /tmp/lfig_eval/results.json
 
-# 换成 Claude Code 驱动（llmbox 档位，即 ccl 别名）；--case 只跑指定用例，打分仍覆盖全部 6 个
-python3 dev/lark-figure/eval/run_eval.py run --runner ccl -m kimi-k3 --case branching -o /tmp/lfig_eval
+# 换成 Claude Code 驱动；--case 只跑指定用例，打分仍覆盖全部 6 个
+python3 dev/lark-figure/eval/run_eval.py run --runner claude -m claude-sonnet-4-6 --case branching -o /tmp/lfig_eval
 
 # 逐张出图，人工看
 for f in /tmp/lfig_eval/<model>/*.json; do python3 skills/lark-figure/scripts/figure.py build "$f" -o /tmp/lfig_eval/<model>/png; done
@@ -40,7 +40,7 @@ python3 dev/lark-figure/eval/run_eval.py score <目录> --label <名字>
 python3 dev/lark-figure/eval/run_eval.py prompt branching      # 给模型的原始提示词
 ```
 
-`codex` runner 固定传 `-c model_provider=llmgw`，没有 key 直接退出，请求不会落到别的端点。`ccl` runner 用 `--bare` 启动并关闭 slash command，模型只看得到工作目录里那份技能拷贝；凭据由 `claude-run` 自己解析，脚本不经手。运行日志是模型的标准输出和标准错误，提交进仓库前先看一遍里面有没有不该留的内容。给模型的提示词要求只用 `--no-render` 自检，所以画板自检（`wb_check`）的问题模型自己看不到，要靠上面「逐张出图」那一步发现。
+运行日志是模型的标准输出和标准错误，提交进仓库前先看一遍里面有没有不该留的内容。给模型的提示词要求只用 `--no-render` 自检，所以画板自检（`wb_check`）的问题模型自己看不到，要靠上面「逐张出图」那一步发现。
 
 ## 打分项
 
